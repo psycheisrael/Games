@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEON COURT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#05050a; --n1:#00fff2; --n2:#ff00e6; --line:#131322; --fg:#eaeaf5; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{ margin:0; height:100%; background:var(--bg); overflow:hidden;
+    font-family:'Space Grotesk',sans-serif; color:var(--fg);
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+    touch-action:none; user-select:none; }
+  #wrap{position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center;}
+  canvas{display:block; background:var(--bg); max-width:100%; max-height:100%; touch-action:none;}
+  .pixel{font-family:'Press Start 2P',monospace;}
+  #hud{ position:absolute; top:calc(40px + env(safe-area-inset-top,0px)); left:0; right:0;
+    display:flex; justify-content:space-between; align-items:center; padding:0 22px; pointer-events:none; z-index:5; }
+  .score{font-size:22px; letter-spacing:2px; text-shadow:0 0 10px currentColor, 0 0 22px currentColor;}
+  #s1{color:var(--n2);} #s2{color:var(--n1);}
+  #matchLabel{ position:absolute; top:calc(14px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%);
+    font-size:8px; letter-spacing:1px; opacity:.6; z-index:5; pointer-events:none; text-align:center; white-space:nowrap; }
+  #overlay{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(5,5,10,.92); backdrop-filter:blur(3px); z-index:10; text-align:center; padding:24px; gap:16px; overflow-y:auto; }
+  #overlay.hidden{display:none;}
+  #title{ font-size:clamp(20px,6vw,34px); color:var(--n1); text-shadow:0 0 14px var(--n1), 0 0 40px var(--n1); animation:flicker 3.2s infinite; }
+  #sub{font-size:12px; opacity:.75; max-width:320px; line-height:1.7;}
+  #sub b{color:var(--n2);}
+  #startBtn{ font-family:'Press Start 2P',monospace; font-size:12px; padding:15px 24px; letter-spacing:1px;
+    background:transparent; color:var(--bg); background-color:var(--n2); border:none; border-radius:2px; cursor:pointer;
+    box-shadow:0 0 18px var(--n2), 0 0 40px var(--n2); animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+  @keyframes flicker{0%,19%,21%,23%,80%,100%{opacity:1;} 20%,22%{opacity:.72;}}
+  #hint{ position:absolute; bottom:calc(18px + env(safe-area-inset-bottom,0px)); left:0; right:0;
+    text-align:center; font-size:10px; opacity:.35; letter-spacing:1px; z-index:5; pointer-events:none; }
+  .racks{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; max-width:340px; margin-top:4px;}
+  .rack-btn{ border:2px solid var(--n1); background:rgba(255,255,255,.03); color:var(--fg);
+    font-family:'Press Start 2P',monospace; font-size:8px; padding:9px 7px; border-radius:4px; cursor:pointer;
+    line-height:1.7; min-width:78px; }
+  .rack-btn.equipped{border-color:var(--n2); box-shadow:0 0 10px var(--n2);}
+  .rack-btn.locked{opacity:.32; cursor:default;}
+  .rack-tier{display:block; font-size:7px; opacity:.75; margin-top:4px;}
+  .lockrow{display:block; font-size:7px; margin-top:3px; opacity:.6;}
+  #progress{font-size:9px; letter-spacing:1px; opacity:.65;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="matchLabel" class="pixel">MATCH 1/4 · VS ROOKIE RALLY</div>
+  <div id="hud">
+    <div id="s1" class="score pixel">0</div>
+    <div id="s2" class="score pixel">0</div>
+  </div>
+  <div id="hint">drag anywhere on your half to move</div>
+
+  <div id="overlay">
+    <div id="title" class="pixel">NEON<br>COURT</div>
+    <div id="progress" class="pixel"></div>
+    <div id="sub"></div>
+    <div id="rackWrap"><div class="racks" id="racks"></div></div>
+    <button id="startBtn" class="pixel">START TOURNAMENT</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const startBtn = document.getElementById('startBtn');
+  const subEl = document.getElementById('sub');
+  const progressEl = document.getElementById('progress');
+  const racksEl = document.getElementById('racks');
+  const s1El = document.getElementById('s1');
+  const s2El = document.getElementById('s2');
+  const matchLabel = document.getElementById('matchLabel');
+
+  const PALETTES = [
+    {bg:'#05050a', n1:'#00fff2', n2:'#ff00e6', line:'#131322'},
+    {bg:'#0a0512', n1:'#b06bff', n2:'#ffe600', line:'#1a1226'},
+    {bg:'#050a08', n1:'#39ff14', n2:'#ff7b00', line:'#0f1f16'},
+    {bg:'#0a0505', n1:'#2bd9ff', n2:'#ff2b4d', line:'#1f1010'},
+    {bg:'#0a0510', n1:'#2bffb0', n2:'#ff2bd6', line:'#170a1f'},
+  ];
+
+  const MATCHES = [
+    {name:'Rookie Rally',  speedMult:1.00, target:5, aiDiff:0.55, palette:0},
+    {name:'Neon Reflex',   speedMult:1.15, target:5, aiDiff:0.66, palette:1},
+    {name:'Volt Serpent',  speedMult:1.30, target:7, aiDiff:0.76, palette:2},
+    {name:'Static King',   speedMult:1.50, target:7, aiDiff:0.86, palette:3},
+  ];
+
+  const RACKETS = [
+    {id:0, name:'Court Special', tier:'COMMON',    unlockAt:-1, widthMult:1.00, style:'solid'},
+    {id:1, name:'Volt Edge',     tier:'RARE',      unlockAt:0,  widthMult:1.05, style:'stripe'},
+    {id:2, name:'Prism Fury',    tier:'EPIC',      unlockAt:1,  widthMult:1.10, style:'prism'},
+    {id:3, name:'Static King',   tier:'LEGENDARY', unlockAt:2,  widthMult:1.18, style:'flicker'},
+  ];
+
+  let matchIndex = 0, champion = false, equipped = 0;
+  let unlocked = new Set([0]);
+  let exhibitionPalette = 4;
+
+  function save(){
+    try{
+      localStorage.setItem('neonCourtSaveV2', JSON.stringify({
+        matchIndex, champion, equipped, unlocked:[...unlocked]
+      }));
+    }catch(e){}
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem('neonCourtSaveV2');
+      if(!raw) return;
+      const d = JSON.parse(raw);
+      matchIndex = d.matchIndex||0;
+      champion = !!d.champion;
+      equipped = d.equipped||0;
+      unlocked = new Set(d.unlocked||[0]);
+    }catch(e){}
+  }
+  load();
+
+  function applyPalette(idx){
+    const p = PALETTES[idx % PALETTES.length];
+    const r = document.documentElement.style;
+    r.setProperty('--bg', p.bg); r.setProperty('--n1', p.n1);
+    r.setProperty('--n2', p.n2); r.setProperty('--line', p.line);
+  }
+  function currentPaletteIdx(){ return champion ? exhibitionPalette : MATCHES[matchIndex].palette; }
+  applyPalette(currentPaletteIdx());
+
+  let W,H,DPR;
+  let basePaddleW, paddleW, cpuPaddleW, paddleH, player, cpu, netY;
+  let ball = {x:0,y:0,vx:0,vy:0,r:8,speed:4.6,trail:[]};
+
+  function updatePlayerWidth(){ paddleW = basePaddleW * RACKETS[equipped].widthMult; }
+
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio||1, 2);
+    W = Math.min(window.innerWidth, 520);
+    H = window.innerHeight;
+    canvas.style.width = W+'px'; canvas.style.height = H+'px';
+    canvas.width = W*DPR; canvas.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    layoutCourt();
+  }
+  function layoutCourt(){
+    basePaddleW = Math.max(56, W*0.22);
+    cpuPaddleW = basePaddleW;
+    updatePlayerWidth();
+    paddleH = 12; netY = H/2;
+    if(!player){ player={x:W/2-paddleW/2,y:H-46}; cpu={x:W/2-cpuPaddleW/2,y:34}; }
+    else{
+      player.y = H-46; cpu.y = 34;
+      player.x = Math.min(Math.max(player.x,0), W-paddleW);
+      cpu.x = Math.min(Math.max(cpu.x,0), W-cpuPaddleW);
+    }
+    if(ball.x===0 && ball.y===0){ ball.x=W/2; ball.y=H/2; }
+  }
+
+  function resetBall(servingDown){
+    const m = champion ? MATCHES[MATCHES.length-1] : MATCHES[matchIndex];
+    const speed = 4.6 * m.speedMult;
+    const angle = (Math.random()*0.7 - 0.35);
+    ball.r=8; ball.x=W/2; ball.y=H/2;
+    ball.vx = Math.sin(angle)*speed;
+    ball.vy = (servingDown?1:-1)*Math.cos(angle)*speed;
+    ball.speed = speed; ball.trail=[];
+  }
+
+  let scoreP=0, scoreC=0, running=false;
+
+  function matchLabelText(){
+    if(champion) return 'EXHIBITION · VS STATIC KING';
+    const m = MATCHES[matchIndex];
+    return 'MATCH '+(matchIndex+1)+'/4 · VS '+m.name.toUpperCase();
+  }
+  function refreshLabel(){ matchLabel.textContent = matchLabelText(); }
+
+  let dragging=false;
+  function setPlayerX(clientX){
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    player.x = Math.min(Math.max(x-paddleW/2,0), W-paddleW);
+  }
+  canvas.addEventListener('touchstart', e=>{ dragging=true; setPlayerX(e.touches[0].clientX); }, {passive:true});
+  canvas.addEventListener('touchmove', e=>{ if(dragging) setPlayerX(e.touches[0].clientX); }, {passive:true});
+  canvas.addEventListener('touchend', ()=>{ dragging=false; }, {passive:true});
+  canvas.addEventListener('mousedown', e=>{ dragging=true; setPlayerX(e.clientX); });
+  window.addEventListener('mousemove', e=>{ if(dragging) setPlayerX(e.clientX); });
+  window.addEventListener('mouseup', ()=>{ dragging=false; });
+
+  let keys={};
+  window.addEventListener('keydown', e=>{ keys[e.key]=true; });
+  window.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+  let actx;
+  function beep(freq,dur){
+    try{
+      actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type='square'; o.frequency.value=freq; g.gain.value=0.05;
+      o.connect(g); g.connect(actx.destination); o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+dur);
+      o.stop(actx.currentTime+dur);
+    }catch(e){}
+  }
+
+  function roundRectPath(x,y,w,h,r){
+    ctx.beginPath();
+    if(ctx.roundRect){ ctx.roundRect(x,y,w,h,r); } else { ctx.rect(x,y,w,h); }
+  }
+
+  function drawCpuPaddle(color){
+    ctx.save(); ctx.shadowColor=color; ctx.shadowBlur=16; ctx.fillStyle=color;
+    roundRectPath(cpu.x,cpu.y,cpuPaddleW,paddleH,6); ctx.fill(); ctx.restore();
+  }
+  function drawPlayerPaddle(n1,n2){
+    const r = RACKETS[equipped];
+    let color = n2;
+    if(r.style==='prism'){ const hue=(performance.now()/8)%360; color='hsl('+hue+',100%,60%)'; }
+    ctx.save();
+    ctx.shadowColor=color; ctx.shadowBlur = r.style==='flicker' ? (14+Math.random()*12) : 16;
+    ctx.fillStyle=color;
+    roundRectPath(player.x,player.y,paddleW,paddleH,6); ctx.fill();
+    if(r.style==='stripe'){
+      ctx.fillStyle=n1;
+      ctx.fillRect(player.x+paddleW*0.15, player.y+paddleH*0.3, paddleW*0.7, paddleH*0.4);
+    }
+    if(r.style==='flicker' && Math.random()<0.18){
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+      ctx.strokeRect(player.x-2,player.y-2,paddleW+4,paddleH+4);
+    }
+    ctx.restore();
+  }
+
+  function draw(){
+    const cs=getComputedStyle(document.documentElement);
+    const bg=cs.getPropertyValue('--bg').trim(), n1=cs.getPropertyValue('--n1').trim();
+    const n2=cs.getPropertyValue('--n2').trim(), line=cs.getPropertyValue('--line').trim();
+    ctx.clearRect(0,0,W,H); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=line; ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(W*0.08,0); ctx.lineTo(W*0.02,H);
+    ctx.moveTo(W*0.92,0); ctx.lineTo(W*0.98,H);
+    ctx.moveTo(0,H*0.5); ctx.lineTo(W,H*0.5); ctx.stroke();
+    ctx.save(); ctx.strokeStyle=n1; ctx.shadowColor=n1; ctx.shadowBlur=12;
+    ctx.setLineDash([10,10]); ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,netY); ctx.lineTo(W,netY); ctx.stroke(); ctx.restore();
+    drawCpuPaddle(n1);
+    drawPlayerPaddle(n1,n2);
+    for(let i=0;i<ball.trail.length;i++){
+      const t=ball.trail[i], a=(i+1)/ball.trail.length*0.35;
+      ctx.beginPath(); ctx.fillStyle=n2; ctx.globalAlpha=a;
+      ctx.arc(t.x,t.y,ball.r*0.7,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    ctx.save(); ctx.shadowColor=n2; ctx.shadowBlur=22; ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fill(); ctx.restore();
+  }
+
+  let cpuTargetX;
+  function update(){
+    if(!running) return;
+    const m = champion ? MATCHES[MATCHES.length-1] : MATCHES[matchIndex];
+    const kspeed=8;
+    if(keys['ArrowLeft']) player.x-=kspeed;
+    if(keys['ArrowRight']) player.x+=kspeed;
+    player.x = Math.min(Math.max(player.x,0), W-paddleW);
+    if(cpuTargetX===undefined) cpuTargetX = W/2-cpuPaddleW/2;
+    if(ball.vy<0) cpuTargetX = ball.x - cpuPaddleW/2;
+    cpu.x += (cpuTargetX-cpu.x) * m.aiDiff * 0.16;
+    cpu.x = Math.min(Math.max(cpu.x,0), W-cpuPaddleW);
+
+    ball.trail.push({x:ball.x,y:ball.y}); if(ball.trail.length>8) ball.trail.shift();
+    ball.x += ball.vx; ball.y += ball.vy;
+    if(ball.x-ball.r<0){ ball.x=ball.r; ball.vx*=-1; beep(220,0.05); }
+    if(ball.x+ball.r>W){ ball.x=W-ball.r; ball.vx*=-1; beep(220,0.05); }
+
+    if(ball.vy>0 && ball.y+ball.r>player.y && ball.y<player.y+paddleH && ball.x>player.x-6 && ball.x<player.x+paddleW+6){
+      const hit=(ball.x-(player.x+paddleW/2))/(paddleW/2);
+      ball.vx = hit*ball.speed*1.1; ball.vy=-Math.abs(ball.vy)*1.03; ball.y=player.y-ball.r; beep(440,0.06);
+    }
+    if(ball.vy<0 && ball.y-ball.r<cpu.y+paddleH && ball.y>cpu.y && ball.x>cpu.x-6 && ball.x<cpu.x+cpuPaddleW+6){
+      const hit=(ball.x-(cpu.x+cpuPaddleW/2))/(cpuPaddleW/2);
+      ball.vx = hit*ball.speed*1.1; ball.vy=Math.abs(ball.vy)*1.03; ball.y=cpu.y+paddleH+ball.r; beep(440,0.06);
+    }
+
+    if(ball.y>H+30){ scoreC++; s2El.textContent=scoreC; beep(140,0.18); checkMatchEnd(m); }
+    else if(ball.y<-30){ scoreP++; s1El.textContent=scoreP; beep(660,0.18); checkMatchEnd(m); }
+  }
+
+  function renderRacks(){
+    racksEl.innerHTML='';
+    RACKETS.forEach(r=>{
+      const locked = !unlocked.has(r.id);
+      const btn = document.createElement('div');
+      btn.className = 'rack-btn' + (r.id===equipped ? ' equipped':'') + (locked ? ' locked':'');
+      btn.innerHTML = r.name + '<span class="rack-tier">'+r.tier+'</span>' +
+        (locked ? '<span class="lockrow">🔒 beat match '+(r.unlockAt+1)+'</span>' : '');
+      if(!locked){
+        btn.addEventListener('click', ()=>{ equipped=r.id; save(); updatePlayerWidth(); renderRacks(); });
+      }
+      racksEl.appendChild(btn);
+    });
+  }
+
+  function showMenu(title, sub, btnText){
+    document.getElementById('title').innerHTML = title;
+    subEl.innerHTML = sub;
+    progressEl.textContent = champion ? 'TOURNAMENT COMPLETE' : ('PROGRESS: MATCH '+(matchIndex+1)+' OF '+MATCHES.length);
+    startBtn.textContent = btnText;
+    renderRacks();
+    overlay.classList.remove('hidden');
+    refreshLabel();
+  }
+
+  function checkMatchEnd(m){
+    if(scoreP>=m.target || scoreC>=m.target){
+      running=false;
+      const playerWon = scoreP>scoreC;
+      scoreP=0; scoreC=0; s1El.textContent='0'; s2El.textContent='0';
+      if(playerWon){
+        beep(880,0.25);
+        if(!champion){
+          const unlockedRacket = RACKETS.find(r=>r.unlockAt===matchIndex);
+          if(unlockedRacket) unlocked.add(unlockedRacket.id);
+          if(matchIndex < MATCHES.length-1){
+            matchIndex++; save(); applyPalette(currentPaletteIdx());
+            showMenu('MATCH<br>WON', unlockedRacket
+              ? 'New racket unlocked: <b>'+unlockedRacket.name+'</b> ('+unlockedRacket.tier+')'
+              : 'Next up: <b>'+MATCHES[matchIndex].name+'</b>', 'CONTINUE');
+          } else {
+            champion = true; save(); applyPalette(currentPaletteIdx());
+            showMenu('CHAMPION', unlockedRacket
+              ? 'You unlocked the <b>'+unlockedRacket.name+'</b> — the rarest racket on the court.'
+              : 'You cleared the tournament.', 'PLAY EXHIBITION');
+          }
+        } else {
+          exhibitionPalette = (exhibitionPalette+1) % PALETTES.length;
+          applyPalette(currentPaletteIdx());
+          showMenu('VICTORY', 'Exhibition rematch — court repainted.', 'PLAY AGAIN');
+        }
+      } else {
+        beep(140,0.3);
+        showMenu('MATCH<br>LOST', (champion?MATCHES[MATCHES.length-1].name:MATCHES[matchIndex].name)+' takes it. No penalty — try again.', 'RETRY MATCH');
+      }
+    } else {
+      resetBall(Math.random()>0.5);
+    }
+  }
+
+  function loop(){
+    try{ update(); draw(); }catch(e){}
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', ()=>{
+    overlay.classList.add('hidden');
+    resetBall(Math.random()>0.5);
+    running = true;
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  showMenu('NEON<br>COURT', 'First to <b>'+MATCHES[0].target+'</b> wins a match. Beat all four to become champion and unlock every racket. Drag to move your paddle.', matchIndex>0||champion ? 'CONTINUE' : 'START TOURNAMENT');
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

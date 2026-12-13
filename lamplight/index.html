@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lamplight</title>
+<style>
+:root{--bg:#e9edf8;--ink:#1e2748;--off:#b9c2e2;--on:#f2a900;--glow:rgba(242,169,0,.55);--btn:#1e2748;--btnt:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b2140;--ink:#eef1ff;--off:#37406c;--on:#ffc94d;--glow:rgba(255,201,77,.5);--btn:#eef1ff;--btnt:#1b2140}}
+:root[data-theme="dark"]{--bg:#1b2140;--ink:#eef1ff;--off:#37406c;--on:#ffc94d;--glow:rgba(255,201,77,.5);--btn:#eef1ff;--btnt:#1b2140}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px;box-sizing:border-box;min-height:100vh;user-select:none}
+h1{margin:0;font-size:34px;font-weight:700;letter-spacing:.5px}
+p.s{margin:6px 0 16px;max-width:340px;text-align:center;line-height:1.4;font-size:15px}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:min(92vw,360px);aspect-ratio:1}
+.l{border:0;border-radius:50%;background:var(--off);cursor:pointer;transition:background .2s,box-shadow .2s,transform .1s;padding:0}
+.l:active{transform:scale(.92)}
+.l.on{background:var(--on);box-shadow:0 0 22px 4px var(--glow)}
+.l.hint{outline:3px dashed var(--ink);outline-offset:3px}
+.l:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#bar{display:flex;gap:10px;margin:16px 0;flex-wrap:wrap;justify-content:center}
+button.b{font:inherit;font-size:15px;background:transparent;color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer}
+button.b.act{background:var(--btn);color:var(--btnt)}
+#info{font-size:18px;min-height:28px}
+</style>
+</head>
+<body>
+<h1>Lamplight</h1>
+<p class="s">Tap a lamp to flip it and its neighbors. Put out every light.</p>
+<div id="bar">
+<button class="b" data-d="4">Easy</button>
+<button class="b" data-d="8">Medium</button>
+<button class="b" data-d="14">Hard</button>
+</div>
+<div id="board"></div>
+<div id="info"></div>
+<div id="bar">
+<button class="b" id="hint">Hint</button>
+<button class="b" id="again">New puzzle</button>
+</div>
+<script>
+const N=5,board=document.getElementById('board'),info=document.getElementById('info');
+let lit,sol,moves,level=8,done,cells=[],best={};
+try{best=JSON.parse(localStorage.getItem('lampBest')||'{}')}catch(e){}
+for(let i=0;i<N*N;i++){const b=document.createElement('button');b.className='l';b.setAttribute('aria-label','Lamp '+(i+1));b.onclick=()=>press(i,true);board.appendChild(b);cells.push(b)}
+function nb(i){const r=Math.floor(i/N),c=i%N,a=[i];if(r>0)a.push(i-N);if(r<N-1)a.push(i+N);if(c>0)a.push(i-1);if(c<N-1)a.push(i+1);return a}
+function flip(i){nb(i).forEach(j=>lit[j]=!lit[j])}
+function fresh(){
+  lit=Array(N*N).fill(false);sol=new Set();moves=0;done=false;
+  while(sol.size<level){const i=Math.floor(Math.random()*N*N);if(!sol.has(i)){sol.add(i);flip(i)}}
+  document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('act',+b.dataset.d===level));
+  draw();
+}
+function press(i,user){
+  if(done)return;
+  flip(i);moves++;
+  if(sol.has(i))sol.delete(i);else sol.add(i);
+  draw();
+  if(lit.every(x=>!x)){
+    done=true;
+    const k=level;let msg='Solved in '+moves+' moves.';
+    if(!best[k]||moves<best[k]){best[k]=moves;msg+=' New best!';try{localStorage.setItem('lampBest',JSON.stringify(best))}catch(e){}}
+    info.textContent=msg;
+  }
+}
+function draw(hintIdx){
+  cells.forEach((c,i)=>{c.classList.toggle('on',lit[i]);c.classList.toggle('hint',i===hintIdx)});
+  if(!done)info.textContent='Moves: '+moves+(best[level]?'   Best: '+best[level]:'');
+}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{level=+b.dataset.d;fresh()});
+document.getElementById('again').onclick=fresh;
+document.getElementById('hint').onclick=()=>{if(done||!sol.size)return;const a=[...sol];draw(a[Math.floor(Math.random()*a.length)])};
+fresh();
+</script>
+</body>
+</html>
