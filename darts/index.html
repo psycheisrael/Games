@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retro darts</title>
+<meta name="claude:search" content="A retro-modern darts game with a smooth, detailed dartboard in a rounded dark cabinet. Swipe upward to flick each dart at the board, three darts a turn, playing 301 against a computer opponent, a friend, or a solo eight-round count-up for a high score. Soft synth sounds, chunky rounded 70s-style lettering and a cobalt ground with yellow, orange and red racing stripes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2343c9;--ink:#fff;--acc:#ffd23a;--org:#ff8a2a;--red:#ff4a3d;--cab:#15161f;--soft:#b8bfe4;--disp:"Righteous",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.stripes{height:14px;background:linear-gradient(var(--acc) 0 33%,var(--org) 33% 66%,var(--red) 66%)}
+header,main,section{max-width:1180px;margin:0 auto;padding:0 16px}
+header{padding-top:28px;padding-bottom:20px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+h1{font:clamp(34px,6vw,52px)/1.05 var(--disp);margin:0;color:var(--acc);letter-spacing:.01em;text-shadow:3px 3px 0 #1a2a8c}
+header p{margin:0;max-width:44ch;font-size:17px;color:#e3e7ff}
+.cab{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;background:var(--cab);
+ padding:22px;border-radius:28px;box-shadow:0 24px 60px #0007,0 0 0 1px #ffffff14 inset}
+.screen{position:relative;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 45%,#23264a,#101225 70%)}
+canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;outline:none}
+canvas:focus-visible{box-shadow:inset 0 0 0 3px var(--acc)}
+#over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:18px;text-align:center;background:#101225d9;backdrop-filter:blur(4px);z-index:2;padding:16px}
+#over.on{display:grid}
+#over b{font:clamp(28px,5vw,44px)/1.1 var(--disp);color:var(--acc)}
+.panel{display:flex;flex-direction:column;gap:16px}
+.sb{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.pl{border-radius:16px;padding:14px 16px;background:#1f2133;border:2px solid transparent;transition:border-color .2s,background .2s}
+.pl.on{border-color:var(--acc);background:#2a2817}
+.pl span{font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--soft)}
+.pl span i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pl strong{display:block;font:clamp(38px,5vw,52px)/1 var(--disp);margin-top:6px}
+.pl.on strong{color:var(--acc)}
+.pl small{display:block;margin-top:6px;color:var(--soft);font-size:14px}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slots div{border-radius:12px;border:2px dashed #34374f;min-height:52px;display:grid;place-items:center;font:20px var(--disp)}
+.slots div.f{border-style:solid;border-color:#4a4e6e;background:#262940}
+.slots div.big{color:var(--acc);border-color:var(--acc)}
+#status{font-size:17px;font-weight:600;min-height:3.2em}
+#status em{font-style:normal;color:var(--org);font-family:var(--disp);font-size:20px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{font-size:13px;font-weight:700;color:var(--soft);flex-basis:100%;margin-top:4px}
+button{font:600 15px/1.2 "DM Sans",system-ui,sans-serif;min-height:44px;padding:10px 16px;background:#2a2d45;color:#fff;border:0;border-radius:999px;cursor:pointer;transition:background .15s,transform .1s}
+button:hover{background:#363a5a}
+button:active{transform:scale(.97)}
+button.on,#again,#newg{background:var(--acc);color:#1a1a1a}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+section{padding-top:36px;padding-bottom:48px}
+h2{font:26px/1.2 var(--disp);color:var(--acc);margin:0 0 14px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 28px}
+.how p{margin:0;max-width:60ch;color:#e3e7ff}
+.how b{font:18px var(--disp);color:#fff;display:block;margin-bottom:4px;font-weight:400}
+@media(max-width:760px){.cab{grid-template-columns:minmax(0,1fr);padding:12px;border-radius:20px}}
+@media(prefers-reduced-motion:reduce){button,.pl{transition:none}button:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="stripes"></div>
+<header>
+ <h1>Retro darts</h1>
+ <p>Flick the dart with a swipe, three darts a turn. Race from 301 to zero, or chase a high score.</p>
+</header>
+<main class="cab">
+ <div class="screen">
+  <canvas id="c" width="480" height="480" tabindex="0" aria-label="Dartboard. Swipe upward to throw. Keyboard: arrow keys aim, space throws."></canvas>
+  <div id="over"><b id="overT">GAME OVER</b><button id="again">Play again</button></div>
+ </div>
+ <div class="panel">
+  <div class="sb" id="sb"></div>
+  <div class="slots" id="slots"><div></div><div></div><div></div></div>
+  <div id="status">Loading…</div>
+  <div class="row">
+   <label>Mode</label>
+   <button data-mode="cpu">301 vs CPU</button>
+   <button data-mode="2p">301 two player</button>
+   <button data-mode="count">Count-up</button>
+  </div>
+  <div class="row" id="diffRow">
+   <label>CPU skill</label>
+   <button data-d="0">Rookie</button>
+   <button data-d="1">Pub</button>
+   <button data-d="2">Pro</button>
+  </div>
+  <div class="row">
+   <button id="newg">New game</button>
+   <button id="mute">Sound on</button>
+  </div>
+ </div>
+</main>
+<section>
+ <h2>How to play</h2>
+ <div class="how">
+  <p><b>Swipe to throw</b>Put your finger (or press the mouse) on the board, flick upward toward your target and let go. The dart leaves your hand where you release it and keeps flying.</p>
+  <p><b>Feel the flick</b>A fast flick carries the dart well past your release point. A soft one sinks low. Learn your rhythm. Keyboard players can still aim with arrows and throw with space.</p>
+  <p><b>301</b>Start on 301 and subtract each dart. Hit exactly zero to win. Go below zero and it's a bust: the turn's score is wiped.</p>
+  <p><b>Count-up</b>Eight rounds of three darts. Score as much as you can. Your best total is kept on this device.</p>
+ </div>
+</section>
+<script>
+{
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const W=240,C=120,R=92;
+const B={bull:.055,obull:.12,tIn:.57,tOut:.635,dIn:.93};
+const PCOL=['#ffd23a','#4fd8ff'];
+const SIG=[15,9,4.5];
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let store={};try{store=JSON.parse(localStorage.getItem('retroDarts')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('retroDarts',JSON.stringify(store))}catch(e){}};
+let mode=store.mode||'cpu',diff=store.diff??1,muted=!!store.muted;
+
+/* ---------- board ---------- */
+const board=document.createElement('canvas');let S=2;
+function drawBoard(){
+ board.width=board.height=Math.round(W*S);
+ const b=board.getContext('2d');b.setTransform(S,0,0,S,0,0);
+ const T=Math.PI*2,deg=d=>(d-90)*Math.PI/180;
+ const g=b.createRadialGradient(C,C,R,C,C,R*1.24);g.addColorStop(0,'#24252e');g.addColorStop(1,'#111218');
+ b.fillStyle=g;b.beginPath();b.arc(C,C,R*1.24,0,T);b.fill();
+ b.strokeStyle='#3a3c4a';b.lineWidth=1;b.stroke();
+ const wedge=(r0,r1,a0,a1,c)=>{b.beginPath();b.arc(C,C,r1*R,a0,a1);b.arc(C,C,r0*R,a1,a0,true);b.closePath();b.fillStyle=c;b.fill()};
+ for(let i=0;i<20;i++){const a0=deg(i*18-9),a1=deg(i*18+9),ev=i%2==0,ring=ev?'#d9372b':'#1e8f4e',sg=ev?'#1b1b21':'#f1e2bd';
+  wedge(B.obull,B.tIn,a0,a1,sg);wedge(B.tIn,B.tOut,a0,a1,ring);wedge(B.tOut,B.dIn,a0,a1,sg);wedge(B.dIn,1,a0,a1,ring)}
+ b.fillStyle='#1e8f4e';b.beginPath();b.arc(C,C,B.obull*R,0,T);b.fill();
+ b.fillStyle='#d9372b';b.beginPath();b.arc(C,C,B.bull*R,0,T);b.fill();
+ b.strokeStyle='#c9ced9';b.lineWidth=.45;
+ for(const e of [B.bull,B.obull,B.tIn,B.tOut,B.dIn,1]){b.beginPath();b.arc(C,C,e*R,0,T);b.stroke()}
+ for(let i=0;i<20;i++){const a=deg(i*18-9);b.beginPath();b.moveTo(C+Math.cos(a)*B.obull*R,C+Math.sin(a)*B.obull*R);b.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);b.stroke()}
+ b.font='11px Righteous,system-ui,sans-serif';b.textAlign='center';b.textBaseline='middle';b.fillStyle='#fff';
+ ORDER.forEach((n,i)=>{const a=deg(i*18),rr=R*1.12;b.fillText(n,C+Math.cos(a)*rr,C+Math.sin(a)*rr+.5)});
+}
+function fit(){const w=cv.getBoundingClientRect().width||480,d=window.devicePixelRatio||1;
+ const px=Math.round(w*d);if(cv.width!=px){cv.width=cv.height=px;S=px/W;drawBoard()}}
+function hit(x,y){
+ const dx=x-C,dy=y-C,r=Math.hypot(dx,dy)/R;
+ if(r>1)return{s:0,l:'MISS'};
+ if(r<B.bull)return{s:50,l:'BULL'};
+ if(r<B.obull)return{s:25,l:'25'};
+ const a=(Math.atan2(dx,-dy)*180/Math.PI+369+360)%360,n=ORDER[Math.floor(a/18)];
+ const m=r>=B.dIn?2:(r>=B.tIn&&r<B.tOut)?3:1;
+ return{s:n*m,l:(m==3?'T':m==2?'D':'')+n};
+}
+function targetPt(t){
+ if(t.n==25)return{x:C,y:C};
+ const a=ORDER.indexOf(t.n)*18*Math.PI/180,r=t.m==3?(B.tIn+B.tOut)/2:t.m==2?(B.dIn+1)/2:(B.tOut+B.dIn)/2;
+ return{x:C+Math.sin(a)*r*R,y:C-Math.cos(a)*r*R};
+}
+function plan(rem){
+ if(rem>60)return{n:20,m:3};
+ if(rem==50)return{n:25,m:2};if(rem==25)return{n:25,m:1};
+ if(rem<=20)return{n:rem,m:1};
+ if(rem%3==0)return{n:rem/3,m:3};
+ if(rem%2==0&&rem<=40)return{n:rem/2,m:2};
+ return{n:rem-(rem>40?40:20),m:1};
+}
+
+/* ---------- sound ---------- */
+let ac=null;
+function beep(f,dur=.08,type='triangle',to=null,vol=.06,delay=0){
+ if(muted)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02);
+ }catch(e){}
+}
+const jingle=(notes,step=.11)=>notes.forEach((n,i)=>beep(n,step*.9,'triangle',null,.08,i*step));
+
+/* ---------- game state ---------- */
+let players,cur,turn,stuck,turnStart,round,phase,fly=null,cpuMove=null,pops=[],status='';
+const aim={x:C,y:C-40};let sw=null,kbd=false;
+
+function newGame(){
+ const x01=mode!='count';
+ players=x01?[{n:'P1',s:301,last:'-'},{n:mode=='cpu'?'CPU':'P2',s:301,last:'-',cpu:mode=='cpu'}]:[{n:'YOU',s:0,last:'-'}];
+ cur=0;round=1;turn=[];stuck=[];turnStart=players[0].s;pops=[];fly=null;cpuMove=null;
+ $('over').classList.remove('on');
+ startTurn();
+}
+function P(){return players[cur]}
+function startTurn(){
+ turn=[];stuck=[];turnStart=P().s;
+ if(P().cpu){phase='cpu';status='CPU is up…';ui();setTimeout(cpuDart,700)}
+ else{phase='aim';status=mode=='count'?`Round ${round} of 8 — throw!`:`${P().n} to throw. ${P().s} left.`;ui()}
+}
+function cpuDart(){
+ if(phase!='cpu')return;
+ const t=targetPt(plan(P().s));
+ cpuMove={fx:aim.x,fy:aim.y,tx:t.x,ty:t.y,t0:performance.now(),dur:650};
+}
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function wobble(t){const A=4.6;return{x:A*Math.sin(t/310)+A*.5*Math.sin(t/170+1),y:A*Math.cos(t/270)+A*.5*Math.sin(t/130+2)}}
+
+function throwAt(x,y,sx=x+20,sy=W+20){
+ fly={x,y,sx,sy,t0:performance.now(),dur:240,col:PCOL[cur%2]};
+ if(phase=='aim')phase='flying';
+ beep(900,.2,'triangle',200,.05);
+}
+function land(){
+ const {x,y,col}=fly;fly=null;
+ const h=hit(x,y),p=P();
+ stuck.push({x,y,col});turn.push(h);
+ pops.push({x,y,l:h.l,t0:performance.now()});
+ if(h.s==0)beep(110,.18,'sawtooth',70,.05);
+ else if(h.l=='BULL'||h.l[0]=='T')jingle([660,880,1320],.07);
+ else beep(220,.09,'sine',90,.18);
+ if(mode=='count'){p.s+=h.s}
+ else{
+  const rem=p.s-h.s;
+  if(rem<0){p.s=turnStart;p.last='BUST';status=`<em>BUST!</em> ${p.n} stays on ${p.s}.`;jingle([300,220,150],.12);return endTurn(1300)}
+  p.s=rem;
+  if(rem==0){p.last=turn.reduce((a,b)=>a+b.s,0);ui();return win(`${p.n} WINS!`)}
+ }
+ if(turn.length==3){
+  const tot=turn.reduce((a,b)=>a+b.s,0);p.last=tot;
+  status=tot>=100?`<em>${tot==180?'ONE HUNDRED AND EIGHTY!':'TON! '+tot}</em>`:`${p.n} scored ${tot}.`;
+  if(tot>=100)jingle([523,659,784,1047],.1);
+  endTurn(1200);
+ }else{
+  if(p.cpu)setTimeout(cpuDart,350);else phase='aim';
+  status=mode=='count'?`Round ${round} of 8 — ${3-turn.length} dart${turn.length==2?'':'s'} left.`:`${p.n}: ${p.s} left, ${3-turn.length} dart${turn.length==2?'':'s'}.`;
+ }
+ ui();
+}
+function endTurn(ms){
+ phase='pause';ui();
+ setTimeout(()=>{
+  if(phase!='pause')return;
+  if(mode=='count'){
+   if(round>=8){const s=players[0].s,best=store.best||0;
+    if(s>best){store.best=s;save()}
+    return win(s>best?`NEW BEST: ${s}`:`SCORE: ${s}`)}
+   round++;
+  }else cur=(cur+1)%players.length;
+  startTurn();
+ },ms);
+}
+function win(t){
+ phase='over';ui();jingle([523,659,784,1047,784,1047],.13);
+ setTimeout(()=>{$('overT').textContent=t;$('over').classList.add('on');$('again').focus()},700);
+}
+
+/* ---------- UI ---------- */
+function ui(){
+ $('sb').innerHTML=players.map((p,i)=>`<div class="pl${i==cur&&phase!='over'?' on':''}"><span>${p.n}<i style="background:${PCOL[i]}"></i></span><strong>${p.s}</strong><small>${mode=='count'?`Round ${Math.min(round,8)}/8 · best ${store.best||0}`:`Last turn: ${p.last}`}</small></div>`).join('');
+ [...$('slots').children].forEach((d,i)=>{const h=turn[i];d.textContent=h?h.l:'';d.className=h?('f'+(h.s>=40||h.l=='BULL'?' big':'')):''});
+ $('status').innerHTML=status;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==mode));
+ document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d==diff));
+ $('diffRow').style.display=mode=='cpu'?'':'none';
+ $('mute').textContent=muted?'Sound off':'Sound on';
+}
+
+/* ---------- drawing ---------- */
+function dart(x,y,col,k=1){
+ const L=22*k,ux=.55,uy=.84,ex=x+ux*L,ey=y+uy*L;
+ ctx.save();ctx.lineCap='round';
+ ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(x+1.5,y+1,1.6*k,1*k,0,0,7);ctx.fill();
+ ctx.strokeStyle='#e8ebf2';ctx.lineWidth=.9*k;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+ux*5*k,y+uy*5*k);ctx.stroke();
+ ctx.strokeStyle='#8a90a8';ctx.lineWidth=2.4*k;ctx.beginPath();ctx.moveTo(x+ux*5*k,y+uy*5*k);ctx.lineTo(x+ux*12*k,y+uy*12*k);ctx.stroke();
+ ctx.strokeStyle='#2b2d3a';ctx.lineWidth=1.2*k;ctx.beginPath();ctx.moveTo(x+ux*12*k,y+uy*12*k);ctx.lineTo(ex,ey);ctx.stroke();
+ const nx=-uy,ny=ux,f=4.5*k;ctx.fillStyle=col;ctx.beginPath();
+ ctx.moveTo(x+ux*15*k,y+uy*15*k);ctx.lineTo(ex+nx*f,ey+ny*f);ctx.lineTo(ex+ux*2*k,ey+uy*2*k);ctx.lineTo(ex-nx*f,ey-ny*f);ctx.closePath();ctx.fill();
+ ctx.restore();
+}
+function frame(now){
+ fit();
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+ ctx.setTransform(S,0,0,S,0,0);
+ ctx.drawImage(board,0,0,W,W);
+ for(const d of stuck)dart(d.x,d.y,d.col);
+ if(cpuMove){
+  const k=Math.min(1,(now-cpuMove.t0)/cpuMove.dur),e=1-(1-k)**3;
+  aim.x=cpuMove.fx+(cpuMove.tx-cpuMove.fx)*e;aim.y=cpuMove.fy+(cpuMove.ty-cpuMove.fy)*e;
+  if(k>=1){const s=SIG[diff];cpuMove=null;throwAt(aim.x+gauss()*s,aim.y+gauss()*s)}
+ }
+ const w=P()&&!P().cpu?wobble(now):{x:0,y:0},ax=aim.x+w.x,ay=aim.y+w.y;
+ if(phase=='aim'&&!kbd){
+  if(sw){const p=sw.pts;ctx.save();ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle='#ffd23a66';ctx.lineWidth=3;ctx.beginPath();
+   p.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke();ctx.restore();
+   const l=p[p.length-1];dart(l.x,l.y,PCOL[cur%2],1.6)}
+  else dart(C,W-38,PCOL[cur%2],1.6);
+ }
+ if(phase=='cpu'||(phase=='aim'&&kbd)){
+  const col=phase=='aim'?'#ffd23a':'#4fd8ff';
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(ax,ay,5,0,7);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ctx.moveTo(ax+dx*3,ay+dy*3);ctx.lineTo(ax+dx*9,ay+dy*9)}
+  ctx.stroke();ctx.restore();
+ }
+ if(fly){
+  const k=Math.min(1,(now-fly.t0)/fly.dur);
+  const y=fly.sy+(fly.y-fly.sy)*k-Math.sin(k*Math.PI)*24,x=fly.sx+(fly.x-fly.sx)*k;
+  dart(x,y,fly.col,1.6-.6*k);
+  if(k>=1)land();
+ }
+ ctx.font='13px Righteous,system-ui,sans-serif';ctx.textAlign='center';ctx.lineJoin='round';
+ pops=pops.filter(p=>now-p.t0<900);
+ for(const p of pops){const t=(now-p.t0)/900,y=p.y-16-t*16;ctx.globalAlpha=1-t*t;
+  ctx.lineWidth=3;ctx.strokeStyle='#101225';ctx.strokeText(p.l,p.x,y);ctx.fillStyle=p.l=='MISS'?'#ff4a3d':'#ffd23a';ctx.fillText(p.l,p.x,y);ctx.globalAlpha=1}
+ requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+function pt(e){const r=cv.getBoundingClientRect(),k=W/r.width;return{x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,t:e.timeStamp||performance.now()}}
+const doThrow=()=>{if(phase!='aim')return;const w=wobble(performance.now());throwAt(aim.x+w.x,aim.y+w.y)};
+/* Swipe: the dart flies on from where you let go, carried by your flick.
+   Faster flick = travels further past release; soft flick sinks low. */
+function release(){
+ const p=sw.pts,l=p[p.length-1],f=p[0];sw=null;
+ let o=p[0];for(const q of p)if(l.t-q.t<=90){o=q;break}
+ const dt=Math.max(16,l.t-o.t),vx=(l.x-o.x)/dt,vy=(l.y-o.y)/dt,sp=Math.hypot(vx,vy);
+ if(f.y-l.y<12||vy>=0||sp<.08){status='Swipe <em>up</em> the screen and let go to throw.';ui();return}
+ const T=32,drop=Math.min(40,4.5/sp),sc=.8+sp;
+ throwAt(l.x+vx*T+gauss()*sc,l.y+vy*T+drop+gauss()*sc,l.x,l.y);
+}
+cv.addEventListener('pointerdown',e=>{if(phase!='aim')return;kbd=false;cv.setPointerCapture?.(e.pointerId);sw={pts:[pt(e)]};e.preventDefault()});
+cv.addEventListener('pointermove',e=>{if(!sw)return;sw.pts.push(pt(e));if(sw.pts.length>40)sw.pts.splice(1,1)});
+cv.addEventListener('pointerup',e=>{if(!sw)return;sw.pts.push(pt(e));if(phase=='aim')release();else sw=null});
+cv.addEventListener('pointercancel',()=>sw=null);
+cv.addEventListener('keydown',e=>{
+ const m={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];
+ if(m)kbd=true;if(m&&phase=='aim'){aim.x+=m[0];aim.y+=m[1];e.preventDefault()}
+ if((e.key==' '||e.key=='Enter')&&kbd){e.preventDefault();doThrow()}
+});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.mode=mode;save();newGame()});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;store.diff=diff;save();ui()});
+$('newg').onclick=newGame;$('again').onclick=newGame;
+$('mute').onclick=()=>{muted=!muted;store.muted=muted;save();ui();beep(660)};
+
+fit();drawBoard();
+newGame();
+requestAnimationFrame(frame);
+(document.fonts?document.fonts.load('11px Righteous'):Promise.resolve()).then(drawBoard).catch(()=>{});
+}
+</script>
+</body>
+</html>
