@@ -25,7 +25,7 @@ const View = {
   },
   resize() {
     const C = this.clip, w = C ? C[0] : innerWidth, h = C ? C[1] : innerHeight, d = C ? 1 : Math.min(devicePixelRatio || 1, 2); if (!w || !h) return; this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.cam.aspect = w / h; this.cam.fov = this.fov(); this.cam.updateProjectionMatrix();
-    const target = this.look === 'crisp' ? Math.min(900, h * d) : this.look === 'crt' ? 300 : 380, sc = target / Math.min(h, this.look === 'crisp' ? 1e9 : Math.max(h, w * .62)) , W = Math.round(w * sc * (this.low || 1)), H = Math.round(h * sc * (this.low || 1)); this.rt.texture.magFilter = this.look === 'crisp' ? THREE.LinearFilter : THREE.NearestFilter; this.rt.texture.needsUpdate = true;
+    const target = C ? (this.look === 'crisp' ? 960 : 640) : this.look === 'crisp' ? Math.min(900, h * d) : this.look === 'crt' ? 300 : 380, sc = target / Math.min(h, C || this.look === 'crisp' ? 1e9 : Math.max(h, w * .62)) , W = Math.round(w * sc * (!C && this.low || 1)), H = Math.round(h * sc * (!C && this.low || 1)); this.rt.texture.magFilter = this.look === 'crisp' ? THREE.LinearFilter : THREE.NearestFilter; this.rt.texture.needsUpdate = true;
     this.rt.setSize(W, H); this.b1.setSize(W >> 1, H >> 1); this.b2.setSize(W >> 1, H >> 1); this.mF.uniforms.res.value.set(W, H); this.mF.uniforms.mode.value = { crisp: 0, retro: 1, crt: 2 }[this.look];
   },
   fov() { const a = this.clip ? this.clip[0] / this.clip[1] : innerWidth / innerHeight; return a < .8 ? 72 : a < 1.2 ? 62 : 53; },

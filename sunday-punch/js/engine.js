@@ -14,6 +14,7 @@ const JUDGES = [{ n: 'Hale', d: 'Clean damage', f: r => r.dmg }, { n: 'Okonjo', 
 const handOf = (c, lr) => (lr === 'l') === (c.stance !== 's') ? 0 : 1; // lead/rear -> 0 left, 1 right
 const parse = (c, code) => ({ hand: handOf(c, code[0]), type: code[1], body: code[2] === 'b' });
 
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot rounds differently from browser to browser; two players must agree to the last bit
 class Fighter {
   constructor(spec, o = {}) {
     Object.assign(this, { name: spec.name, spec, stance: spec.stance, style: STYLES[spec.style], sig: typeof sigOf === 'undefined' ? STYLES[spec.style].special : sigOf(spec), stats: spec.stats, perks: new Set(spec.perks || []), human: !!o.human, corner: o.corner || 0, team: spec.team || {} });
@@ -33,7 +34,7 @@ class Fight {
     this.f = [a, b]; a.foe = b; b.foe = a; this.o = { rounds: 3, len: 60, ...o }; this.R = o.rules || {}; for (const c of [a, b]) if (this.R.tank && c.human) c.stFull = c.stCap = c.st = c.stFull * this.R.tank; this.round = 1; this.clock = this.o.len; this.phase = 'wait'; this.t = 0; this.emit = o.emit || (() => { }); this.brains = []; this.seed = o.seed ?? (Math.random() * 2 ** 31 | 0); this.rand = seeded(this.seed); this.ids = 0; this.mom = 0; this.judges = JUDGES.map(j => ({ j, a: 0, b: 0, r: [] })); this.place(); this.practice = !!o.practice;
   }
   place() { const [a, b] = this.f; a.x = 0; a.z = 1.05; b.x = 0; b.z = -1.05; }
-  get dist() { return Math.hypot(this.f[0].x - this.f[1].x, this.f[0].z - this.f[1].z); }
+  get dist() { return hyp(this.f[0].x - this.f[1].x, this.f[0].z - this.f[1].z); }
   start() { for (const f of this.f) { f.reset(); f.kdRound = 0; } this.place(); this.clock = this.o.len; this.phase = 'fight'; this.emit('bell', { round: this.round }); }
 
   /* ---- actions ---- */
@@ -49,7 +50,7 @@ class Fight {
     const lead = hand === handOf(c, 'l'), P = type === 'S' ? (lead ? PUNCH.lead : PUNCH.rear) : PUNCH[type], tired = c.st < c.stFull * .24;
     let k = c.tempo * (c.st < 6 ? 1.6 : tired ? 1.28 : 1) * (o.speed || 1) * (type === 'S' && lead && c.has('cobra') ? .85 : 1); if (!o.sp && !o.feint) { c.chain = c.idle < .3 ? c.chain + 1 : 1; c.idle = 0; } const over = o.sp ? 0 : Math.max(0, c.chain - 4), cost = P.cost * (1 + over * .07) * (type === 'S' && lead ? c.style.jabCost || 1 : 1) * (o.sp ? 0 : 1);
     const touch = P.touch + (type === 'S' ? c.style.reach : c.style.reach * .5) * .35, step = P.step + (type === 'S' ? c.style.reach : c.style.reach * .5) * .65 + (type === 'U' ? c.style.upReach || 0 : 0) + (o.reach || 0) + (c.duckSurge > 0 ? .25 : 0), range = touch + step;
-    if (type === 'S' && !lead && c.style.quickRear) k *= c.style.quickRear; const tell = o.tell || 0;
+    if (type === 'S' && !lead && c.style.quickRear) k *= c.style.quickRear; const tell = o.tell || (this.R.pvp && !o.sp ? (lead && type === 'S' ? .05 : .17) * (c.foe.studied ? 1.25 : 1) : 0); // between two people, big punches are drawn back far enough to see
     c.dodge = null; c.block = false; c.queueT = 0;
     c.act = { hand, type, body: !!body, lead, name: type === 'S' ? P.name : P.name, dmg: P.dmg, tell, t: -tell, at: P.hit * k, rec: P.rec * k * (lead && type === 'S' ? 1 : c.style.heavyRec || 1) * (1 + Math.min(.4, over * .04)), cost, range, touch, step, used: 0, over, tired, sp: o.sp, mult: o.mult || 1, armour: o.armour, last: o.last, empty: c.st < 6 && !o.sp, stunHit: o.stun, swirl: o.swirl, id: ++this.ids, feint: o.feint };
     c.st = Math.max(0, c.st - cost); if (!o.feint) { c.tot.thrown++; c.rnd.thrown++; }
@@ -64,7 +65,7 @@ class Fight {
   fireSpecial(c) {
     if (c.hype < 100 || !this.canAct(c)) return false; const s = c.sig; c.hype = 0; c.buf = null; c.tot.sig++; this.emit('special', { c, s });
     if (s.read && c.human) { c.read = s.read; return true; }
-    const T = c.human ? 0 : c.tellK * .75 + .12; c.queue = s.steps.map((st, i) => { const p = parse(c, st), last = i === s.steps.length - 1; return { ...p, o: { force: 1, sp: 1, mult: s.mult * (last && s.steps.length > 1 ? 1.35 : 1), speed: s.speed, reach: s.reach, armour: 1, last, stun: s.stun && !i, swirl: s.stun && !i, tell: i ? 0 : (s.stun ? .35 : 0) + T } }; }); c.act = null; c.special = s.steps.length; this.nextQ(c); return true;
+    const T = this.R.pvp ? .28 : c.human ? 0 : c.tellK * .75 + .12; c.queue = s.steps.map((st, i) => { const p = parse(c, st), last = i === s.steps.length - 1; return { ...p, o: { force: 1, sp: 1, mult: s.mult * (last && s.steps.length > 1 ? 1.35 : 1), speed: s.speed, reach: s.reach, armour: 1, last, stun: s.stun && !i, swirl: s.stun && !i, tell: i ? 0 : (s.stun ? .35 : 0) + T } }; }); c.act = null; c.special = s.steps.length; this.nextQ(c); return true;
   }
   nextQ(c) { const q = c.queue.shift(); if (q) this.punch(c, q.hand, q.type, q.body, q.o); else c.special = 0; }
 
@@ -116,7 +117,7 @@ class Fight {
     if (d.stunCd <= 0 && (a.stunHit || heavy && (d.hp < d.maxHp * .32 && this.rand() < .55 || counter && dm > d.maxHp * .068) || dm > d.maxHp * .1)) { this.rock(d, 1.25); ev.rocked = true; }
     const br = this.brains.find(b => b.c === d); if (br && br.tookHit) br.tookHit(a, c); this.emit('hit', ev);
   }
-  damage(c, d, a) { let m = (this.R.dmg || 1) * (this.R.bodyOnly && !a.body ? .08 : 1) * (c.style.stepIn && c.mz > .3 ? c.style.stepIn : 1) * (1 + (c.style.rage || 0) * (1 - c.hp / c.maxHp)) * (a.type === 'U' && c.style.upDmg || 1) * (c.human ? .57 : .8) * c.pow * c.dmgK * d.tookK * a.mult * (1.06 - d.stats.chin * .0026) * (a.empty ? .34 : a.tired ? .58 : 1); if (a.lead && a.type === 'S') m *= (c.style.jabDmg || 1) * (c.has('cobra') ? 1.2 : 1); else if (c.has('heavy')) m *= 1.08; if (a.body) m *= .72 * (c.style.bodyMul || 1) * (c.has('body') ? 1.25 : 1); if (c.has('closer') && d.hp < d.maxHp / 3) m *= 1.15; return a.dmg * m * (.92 + this.rand() * .16); }
+  damage(c, d, a) { let m = (this.R.dmg || 1) * (this.R.bodyOnly && !a.body ? .08 : 1) * (c.style.stepIn && c.mz > .3 ? c.style.stepIn : 1) * (1 + (c.style.rage || 0) * (1 - c.hp / c.maxHp)) * (a.type === 'U' && c.style.upDmg || 1) * (this.R.pvp ? .58 : c.human ? .57 : .8) * c.pow * c.dmgK * d.tookK * a.mult * (1.06 - d.stats.chin * .0026) * (a.empty ? .34 : a.tired ? .58 : 1); if (a.lead && a.type === 'S') m *= (c.style.jabDmg || 1) * (c.has('cobra') ? 1.2 : 1); else if (c.has('heavy')) m *= 1.08; if (a.body) m *= .72 * (c.style.bodyMul || 1) * (c.has('body') ? 1.25 : 1); if (c.has('closer') && d.hp < d.maxHp / 3) m *= 1.15; return a.dmg * m * (.92 + this.rand() * .16); }
   whiff(c, a, why) { if (c.combo) c.combo = 0; c.whiff = .35; a.rec *= a.lead && a.type === 'S' ? 1.2 : 1.4; const b = this.brains.find(b => b.c === c.foe); if (b && b.sawMiss) b.sawMiss(a, why); this.emit('miss', { c, act: a, why }); }
   swing(c, n) { const s = c === this.f[0] ? 1 : -1, was = this.mom; this.mom = clamp(this.mom + n * s, -100, 100); if (Math.abs(this.mom) >= 55 && Math.abs(was) < 55) this.emit('momentum', { c }); }
   score(c, d, clean) { c.tot.dmg += d; c.rnd.dmg += d + (clean ? 1.2 : 0); }
@@ -128,16 +129,16 @@ class Fight {
     this.phase = 'down'; const chin = d.stats.chin / 100, up = clamp(1.02 - d.kds * .3 + chin * .34 - (c.tot.best > d.maxHp * .17 ? .15 : 0), .04, .97);
     this.down = { d, c, t: -1.5, count: 0, prog: 0, need: d.kds, at: d.human ? 99 : this.rand() < up ? 4 + this.rand() * 5.2 : 99, tko: d.kdRound >= 3 || !!this.R.oneKd }; this.hype(c, 12); this.swing(c, 45); this.emit('kd', { c, d, n: d.kds });
   }
-  mash() { const D = this.down; if (!D || !D.d.human || D.t < 0 || D.tko) return; D.prog += (.098 - Math.min(.052, .017 * D.need)) * (1 + D.d.stats.chin * .004); if (D.prog >= 1) this.rise(); }
+  mash(c) { const D = this.down; if (!D || c && D.d !== c || !D.d.human || D.t < 0 || D.tko) return; D.prog += (.098 - Math.min(.052, .017 * D.need)) * (1 + D.d.stats.chin * .004); if (D.prog >= 1) this.rise(); }
   rise() { const D = this.down, d = D.d; d.down = false; const back = [.62, .48, .36, .26][Math.min(3, d.kds - 1)] + (d.has('wind') && d.kds === 1 ? .28 : 0) + (d.style.riseK || 0); d.hp = d.maxHp * back; d.st = d.stCap * .8; d.guardHp = 100; d.stunCd = 4; this.down = null; this.phase = 'rise'; this.riseT = 1.5; this.emit('rise', { d, count: D.count }); }
   end(w, how) { for (const c of this.f) if (c.rounds.length < this.round) c.rounds.push(c.rnd); this.phase = 'over'; this.winner = w; this.how = how; this.emit('over', { w, how, round: this.round }); }
   closeRound() {
-    const [a, b] = this.f; for (const j of this.judges) { const d = j.j.f(a.rnd) - j.j.f(b.rnd) + (a.rnd.kd - b.rnd.kd) * 60; let A = 10, B = 10; if (d >= 0) B = 9 - a.rnd.kd; else A = 9 - b.rnd.kd; if (a.rnd.kd && b.rnd.kd) { const m = Math.min(a.rnd.kd, b.rnd.kd); d >= 0 ? B += m - (a.rnd.kd > b.rnd.kd ? 0 : 0) : A += m; } A = clamp(A, 6, 10); B = clamp(B, 6, 10); j.a += A; j.b += B; j.r.push([A, B]); }
+    const [a, b] = this.f; for (const j of this.judges) { const d = j.j.f(a.rnd) - j.j.f(b.rnd) + (a.rnd.kd - b.rnd.kd) * 60; let A = 10, B = 10; if (this.R.pvp && !d) { j.a += A; j.b += B; j.r.push([A, B]); continue; } if (d >= 0) B = 9 - a.rnd.kd; else A = 9 - b.rnd.kd; if (a.rnd.kd && b.rnd.kd) { const m = Math.min(a.rnd.kd, b.rnd.kd); d >= 0 ? B += m - (a.rnd.kd > b.rnd.kd ? 0 : 0) : A += m; } A = clamp(A, 6, 10); B = clamp(B, 6, 10); j.a += A; j.b += B; j.r.push([A, B]); }
     a.rounds.push(a.rnd); b.rounds.push(b.rnd); this.emit('bellEnd', { round: this.round });
     if (this.round >= this.o.rounds) { const va = this.judges.filter(j => j.a > j.b).length, vb = this.judges.filter(j => j.b > j.a).length; this.end(va > vb ? a : vb > va ? b : null, va === vb ? 'Draw' : va === 3 || vb === 3 ? 'Unanimous decision' : va + vb === 3 ? 'Split decision' : 'Majority decision'); } else this.phase = 'corner';
   }
-  rest(choice) { // corner work, then next round
-    for (const f of this.f) { const cut = f.human ? 1 + .35 * (f.team.cutman || 0) : 1; let h = .1 * cut, s = .3; if (f.human ? choice === 'cuts' : f.hp < f.maxHp * .5) h += .12 * cut; else if (f.human ? choice === 'breathe' : 1) s += .45; f.hp = Math.min(f.maxHp, f.hp + f.maxHp * h); f.stCap = Math.min(f.stFull, f.stCap + (f.stFull - f.stCap) * s); f.st = f.stCap; f.studied = f.human && choice === 'study'; if (f.human && choice === 'fire') this.hype(f, 45); }
+  rest(ch) { // corner work, then next round; with two people in the ring, one choice each
+    for (const f of this.f) { const choice = Array.isArray(ch) ? ch[this.f.indexOf(f)] : ch, cut = f.human ? 1 + .35 * (f.team.cutman || 0) : 1; let h = .1 * cut, s = .3; if (f.human ? choice === 'cuts' : f.hp < f.maxHp * .5) h += .12 * cut; else if (f.human ? choice === 'breathe' : 1) s += .45; f.hp = Math.min(f.maxHp, f.hp + f.maxHp * h); f.stCap = Math.min(f.stFull, f.stCap + (f.stFull - f.stCap) * s); f.st = f.stCap; f.studied = f.human && choice === 'study'; if (f.human && choice === 'fire') this.hype(f, 45); }
     this.round++;
   }
 
@@ -149,7 +150,7 @@ class Fight {
     if (this.phase !== 'fight') return;
     if (!this.practice) { const w = this.clock; this.clock -= dt; if (w > 10 && this.clock <= 10) this.emit('ten', {}); if (this.clock <= 0) { this.clock = 0; return this.closeRound(); } }
     for (const b of this.brains) b.update(dt);
-    for (const c of this.f) {
+    for (const c of this.R.pvp && (this.tick = (this.tick || 0) + 1) % 2 ? [this.f[1], this.f[0]] : this.f) { // take turns at going first, so nobody has the edge
       for (const k of ['stun', 'stunCd', 'ctr', 'read', 'comboT', 'dodgeCd', 'flinch', 'duckSurge', 'whiff', 'grit']) if (c[k] > 0) c[k] = Math.max(0, c[k] - dt); if (c.comboT <= 0) c.combo = 0;
       if (!c.act) c.idle += dt; if (c.dbuf) { const b = c.dbuf; b.t -= dt; c.dbuf = null; if (b.t > 0 && !this.dodgeTo(c, b.dir)) c.dbuf = b; } if (c.block) c.blockT += dt; if (c.dodge) { c.dodge.t += dt; if (c.dodge.t > c.dodge.dur) c.dodge = null; }
       if (c.buf) { const b = c.buf; b.t -= dt; c.buf = null; if (b.t > 0 && !this.punch(c, b.hand, b.type, b.body) && !c.buf) c.buf = b; }
@@ -163,12 +164,12 @@ class Fight {
   move(dt) {
     const [a, b] = this.f;
     for (const c of this.f) {
-      const d = c.foe; let dx = d.x - c.x, dz = d.z - c.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; let f = c.mz, s = c.mx; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; } if (c.duckSurge > 0 && c.dodge) f = Math.max(f, 1.6); if (c.special && L > 1.25) f = 1.5; if (c.dodge) c.hop = 0; if (c.hop > 0 && !c.act) { c.hop -= dt; if (c.hopS) { f = -.25; s = c.hopS * 2.5; } else { f = -2.6; s *= .5; } } if (c.flinch > 0) { f = -.7; s = 0; } const v = c.speed() * dt * (f < 0 ? .85 : 1); // right of facing = (-dz, dx)
+      const d = c.foe; let dx = d.x - c.x, dz = d.z - c.z; const L = hyp(dx, dz) || 1; dx /= L; dz /= L; let f = c.mz, s = c.mx; const n = hyp(f, s); if (n > 1) { f /= n; s /= n; } if (c.duckSurge > 0 && c.dodge) f = Math.max(f, 1.6); if (c.special && L > 1.25) f = 1.5; if (c.dodge) c.hop = 0; if (c.hop > 0 && !c.act) { c.hop -= dt; if (c.hopS) { f = -.25; s = c.hopS * 2.5; } else { f = -2.6; s *= .5; } } if (c.flinch > 0) { f = -.7; s = 0; } const v = c.speed() * dt * (f < 0 ? .85 : 1); // right of facing = (-dz, dx)
       c.x += (dx * f - dz * s) * v; c.z += (dz * f + dx * s) * v;
     }
-    const min = 1.08, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || .01; if (L < min) { const p = (min - L) / 2; a.x -= dx / L * p; a.z -= dz / L * p; b.x += dx / L * p; b.z += dz / L * p; }
+    const min = 1.08, dx = b.x - a.x, dz = b.z - a.z, L = hyp(dx, dz) || .01; if (L < min) { const p = (min - L) / 2; a.x -= dx / L * p; a.z -= dz / L * p; b.x += dx / L * p; b.z += dz / L * p; }
     for (const c of this.f) { const M = RINGL; c.ropes = Math.abs(c.x) > M - .05 || Math.abs(c.z) > M - .05; c.x = clamp(c.x, -M, M); c.z = clamp(c.z, -M, M); }
-    const e = Math.hypot(b.x - a.x, b.z - a.z); if (e < min) { const k = Math.hypot(a.x, a.z) < Math.hypot(b.x, b.z) ? a : b, q = k === a ? b : a, h = Math.hypot(k.x - q.x, k.z - q.z) || .01; k.x = q.x + (k.x - q.x) / h * min; k.z = q.z + (k.z - q.z) / h * min; }
+    const e = hyp(b.x - a.x, b.z - a.z); if (e < min) { const k = hyp(a.x, a.z) < hyp(b.x, b.z) ? a : b, q = k === a ? b : a, h = hyp(k.x - q.x, k.z - q.z) || .01; k.x = q.x + (k.x - q.x) / h * min; k.z = q.z + (k.z - q.z) / h * min; }
   }
 }
 const RINGL = 2.45;
