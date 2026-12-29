@@ -37,15 +37,18 @@ const View = {
     // comic impact bursts
     const burst = k => paint(128, 128, c => { const n = k ? 14 : 10; for (const [r, f] of [[62, '#1b0d0a'], [56, k ? '#ff5a2a' : '#ffd23c'], [36, '#fff6dc']]) { c.fillStyle = f; c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI, q = r * (i % 2 ? .5 : i % 4 ? .82 : 1); c.lineTo(64 + Math.cos(a) * q, 64 + Math.sin(a) * q); } c.fill(); } }, { near: 1 });
     this.bt = [burst(0), burst(1)]; this.bursts = [0, 1, 2, 3, 4, 5].map(() => { const s = new T.Sprite(new T.SpriteMaterial({ map: this.bt[0], depthTest: false, transparent: true })); s.visible = false; s.renderOrder = 9; this.scene.add(s); s.userData.t = 1; return s; }); this.bi = 0;
-    const ring = new T.Mesh(new T.RingGeometry(.09, .125, 28), new T.MeshBasicMaterial({ transparent: true, depthTest: false, side: 2 })); ring.visible = false; ring.renderOrder = 8; this.scene.add(ring); this.glint = ring;
+    const ring = new T.Mesh(new T.RingGeometry(.09, .125, 28), new T.MeshBasicMaterial({ transparent: true, depthTest: false, side: 2 })); ring.visible = false; ring.renderOrder = 8; this.scene.add(ring); this.glint = ring; this.glyphs = [ring.geometry, new T.RingGeometry(.1, .14, 4, 1, Math.PI / 4), new T.RingGeometry(.1, .145, 3, 1, Math.PI / 2)]; // a different outline for each punch, so colour is never the only clue
+    const pr = this.pring = new T.Mesh(new T.RingGeometry(.9, 1, 48), new T.MeshBasicMaterial({ transparent: true, depthTest: false, side: 2, blending: T.AdditiveBlending, fog: false })); pr.visible = false; pr.renderOrder = 10; pr.position.z = -.5; this.cam.add(pr);
     this.guardPiece = new T.Mesh(new T.TorusGeometry(.03, .012, 6, 12, 3.4), new T.MeshStandardMaterial({ color: '#f2ead6', roughness: .3 })); this.guardPiece.visible = false; this.scene.add(this.guardPiece);
   },
+  ring(c) { const r = this.pring; r.material.color.set(c); r.userData.t = 0; r.visible = true; },
   spray(p, dir, n, sp, col, size = .02) { for (let i = 0; i < n; i++) { const k = this.pi = (this.pi + 1) % this.pn, j = k * 3; this.pp.set([p.x, p.y, p.z], j); for (let q = 0; q < 3; q++) this.pv[j + q] = (dir.getComponent(q) + (Math.random() - .5) * 1.1) * sp * (.4 + Math.random()); this.pv[j + 1] += .8; this.pl[k] = .5 + Math.random() * .5; const c = new THREE.Color(col); const l = .7 + Math.random() * .5; this.pc.set([c.r * l, c.g * l, c.b * l], j); this.ps[k] = size * (.5 + Math.random()); } },
   burst(p, size, hot) { const s = this.bursts[this.bi = (this.bi + 1) % 6]; s.material.map = this.bt[hot ? 1 : 0]; s.position.copy(p); s.userData = { t: 0, size }; s.visible = true; s.material.rotation = Math.random() * 6; },
   stepFx(dt) {
     for (let k = 0; k < this.pn; k++) if (this.pl[k] > 0) { const j = k * 3; this.pl[k] -= dt; this.pv[j + 1] -= 7 * dt; for (let q = 0; q < 3; q++) this.pp[j + q] += this.pv[j + q] * dt; if (this.pp[j + 1] < .01) { this.pp[j + 1] = .01; this.pv[j] *= .5; this.pv[j + 2] *= .5; } if (this.pl[k] <= 0) this.pp[j + 1] = -50; }
     this.pg.attributes.position.needsUpdate = this.pg.attributes.color.needsUpdate = this.pg.attributes.s.needsUpdate = true; this.pm.material.uniforms.h.value = this.rt.height;
     for (const s of this.bursts) if (s.visible) { const u = s.userData; u.t += dt * 6.5; const e = u.t < .35 ? u.t / .35 : 1 - (u.t - .35) / .65 * .25; s.scale.setScalar(u.size * e); s.material.opacity = u.t > .6 ? 1 - (u.t - .6) / .4 : 1; if (u.t >= 1) s.visible = false; }
+    const pr = this.pring; if (pr.visible) { const u = pr.userData.t += dt * 2.8; pr.scale.setScalar(.12 + u * .34); pr.material.opacity = Math.max(0, .75 * (1 - u)); if (u >= 1) pr.visible = false; }
     const g = this.guardPiece; if (g.visible) { const u = g.userData; u.v.y -= 6 * dt; g.position.addScaledVector(u.v, dt); g.rotation.x += dt * 9; g.rotation.z += dt * 7; if (g.position.y < .03) { g.position.y = .03; u.v.multiplyScalar(.4); u.v.y = Math.abs(u.v.y) * .6; } }
   },
 
@@ -66,7 +69,7 @@ const View = {
       const a = me.act, punching = a && a.hand === i; let e = 0;
       if (a && a.hand !== i && a.t > 0) { rest.x *= .8; rest.y += .02; rest.z += .05; }
       if (punching && foe) {
-        const tgt = t3.copy(a.body ? foe.chestW : foe.headW); if (a.type === 'H') tgt.y += .0; this.cam.worldToLocal(tgt); const reach = a.type === 'S' ? 1.32 : 1.02; const L = tgt.length(); if (L > reach) tgt.multiplyScalar(reach / L);
+        const tgt = t3.copy(a.body ? foe.chestW : foe.headW); if (a.type === 'H') tgt.y += .0; this.cam.worldToLocal(tgt); const reach = a.type === 'S' ? 1.36 : 1.14; const L = tgt.length(); if (L > reach) tgt.multiplyScalar(reach / L);
         if (a.t < 0) { const w = Math.min(1, 1 + a.t / a.tell); if (a.swirl) { rest.set(.5 + Math.cos(w * 17) * .2, -.1 + Math.sin(w * 17) * .3, -.5); k = 600; } else { rest.z += .24 * w; rest.x += s * .12 * w; } }
         else { e = a.t < a.at ? (a.t / a.at) : Math.max(0, 1 - (a.t - a.at) / (a.rec * .85)); const q = a.t < a.at ? e * e * (3 - 2 * e) : e * e;
           const C = this.tmp[4]; if (a.type === 'S') { tgt.multiplyScalar(1 - .1 / Math.max(.4, tgt.length())); C.lerpVectors(rest, tgt, .5); el.lerp(this.tmp[5].set(s * .2, -.34, -.1), q); back.lerp(this.tmp[5].set(s * .1, 1, .1), q); }
@@ -88,14 +91,14 @@ const View = {
   /* drive the opponent's body from its fighter state */
   poseFoe(b, c, dt) {
     const g = b.group, f = c.foe, want = Math.atan2(f.x - c.x, f.z - c.z); g.position.set(c.x, 0, c.z); let d = want - (this.oppYaw ?? want); d = Math.atan2(Math.sin(d), Math.cos(d)); this.oppYaw = (this.oppYaw ?? want) + d * Math.min(1, dt * 12); g.rotation.y = this.oppYaw;
-    const a = c.act; if (a) { const tell = a.t < 0, u = tell ? 1 + a.t / a.tell : a.t < a.at ? a.t / a.at : Math.min(1, (a.t - a.at) / a.rec); const aim = this.tmp[4].copy(this.camPos); if (a.body) aim.y -= .5; else aim.y -= .06; const back = this.tmp[5].set(c.x - f.x, 0, c.z - f.z).normalize(); aim.addScaledVector(back, .3);
+    const a = c.act; if (a) { const tell = a.t < 0, u = tell ? 1 + a.t / a.tell : a.t < a.at ? a.t / a.at : Math.min(1, (a.t - a.at) / a.rec); const aim = this.tmp[4].copy(this.camPos); if (a.body) aim.y -= .5; else aim.y -= .06; const back = this.tmp[5].set(c.x - f.x, 0, c.z - f.z).normalize(), e = tell ? 0 : a.t < a.at ? a.t / a.at : 1 - u; aim.addScaledVector(back, .1); g.position.addScaledVector(back, -(.12 + clamp(Math.hypot(c.x - f.x, c.z - f.z) - 1.25, 0, .34) * 1.05) * e); // they step into it, so the glove arrives when the hit does
       const last = b.act; b.act = { hand: a.hand, type: a.type, body: a.body, phase: tell ? 'tell' : a.t < a.at ? 'hit' : 'rec', u: tell ? u : a.t < a.at ? u * u * (3 - 2 * u) : u, aim: last ? last.aim.copy(aim) : aim.clone(), big: a.sp ? 1.5 : 1.15, swirl: a.swirl }; } else b.act = null;
     let o = null; if (c.dodge) { const q = Math.sin(Math.min(1, c.dodge.t / c.dodge.dur) * Math.PI) ** .6; o = c.dodge.dir === 'D' ? { duck: q } : { lean: (c.dodge.dir === 'L' ? 1 : -1) * q }; }
     b.guard = c.down ? 'dazed' : c.stun > 0 ? 'dazed' : c.block || !a && c.guard === 'body' ? (c.guard === 'body' ? 'body' : 'high') : a ? b.style.guard : c.guard === 'high' ? (b.style.guard === 'peek' || b.style.guard === 'crab' ? b.style.guard : 'high') : 'open'; if (this.oppPose) b.guard = this.oppPose;
     b.setFace(c.down ? 'ko' : c.stun > 0 ? 'dazed' : c.flinch > .1 ? 'hurt' : a && !a.feint ? 'mad' : this.oppMood || (c.foe.stun > 0 ? 'grin' : 'calm'), 1 - c.hp / c.maxHp);
     b.update(dt, false, o);
     // tell glint on the glove that is about to come
-    const G = this.glint; if (a && a.t < 0 && !a.feint && this.showTells !== false) { const u = 1 + a.t / a.tell; b.gloveWorld(a.hand, G.position); G.quaternion.copy(this.cam.quaternion); G.visible = true; G.scale.setScalar(a.sp ? 2.6 - u * 1.3 : 2.3 - u * 1.35); G.material.color.set(a.sp ? '#ff3a20' : a.type === 'S' ? '#fff3c8' : a.type === 'H' ? '#ffb02e' : '#5fe0ea').multiplyScalar(1.6); G.material.opacity = .35 + .65 * u; } else G.visible = false;
+    const G = this.glint; if (a && a.t < 0 && !a.feint && this.showTells !== false) { const u = 1 + a.t / a.tell; b.gloveWorld(a.hand, G.position); G.quaternion.copy(this.cam.quaternion); G.visible = true; G.scale.setScalar(a.sp ? 2.6 - u * 1.3 : 2.3 - u * 1.35); const Y = a.type === 'S' ? 0 : a.type === 'H' ? 1 : 2; G.geometry = this.glyphs[Y]; G.material.color.set((this.safe ? ['#ffffff', '#ffb000', '#3f8cff', '#d5307c'] : ['#fff3c8', '#ffb02e', '#5fe0ea', '#ff3a20'])[a.sp ? 3 : Y]).multiplyScalar(1.6); G.material.opacity = .35 + .65 * u; } else G.visible = false;
   },
   fall(b, dir) { b.fallV = 0; b.fallT = 1; b.fallDir = dir; },
   stepFall(b, dt) { if (b.fallT == null) return; if (b.fallT > b.fall) { b.fallV += dt * 5.2; b.fall = Math.min(1, b.fall + b.fallV * dt); if (b.fall >= 1 && b.fallV > .5) { if (!b.landed) { b.landed = 1; this.shake += .5; Snd.hit(1, 1); this.spray(b.headW, V(0, .6, 0), 14, 1.6, '#e9dfc7', .02); } b.fallV *= -.18; b.fall = .999; } } else if (b.fallT < b.fall) { b.fall = Math.max(b.fallT, b.fall - dt * .8); b.landed = 0; } },
@@ -107,7 +110,7 @@ const View = {
     if (this.cine) { this.cine(dt); return; }
     const f = me.foe, dx = f.x - me.x, dz = f.z - me.z, want = Math.atan2(-dx, -dz); let d = want - (this.yaw ?? want); d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw = (this.yaw ?? want) + d * Math.min(1, dt * 14); const h = (me.spec.look.h || 1) * 1.62;
     const t = this.t, mv = Math.hypot(me.mx, me.mz) * (this.reduce ? 0 : 1); this.bob = (this.bob || 0) + dt * (2.5 + mv * 7); let x = Math.sin(this.bob * .5) * .012, y = h + Math.sin(this.bob) * (.008 + mv * .011), z = 0, roll = 0, pitch = 0; let lean = 0, duck = 0;
-    if (me.dodge) { const q = Math.sin(Math.min(1, me.dodge.t / me.dodge.dur) * Math.PI) ** .55; if (me.dodge.dir === 'D') duck = q; else lean = (me.dodge.dir === 'L' ? -1 : 1) * q; } const E = 1 - Math.exp(-dt * 22); this.lean = (this.lean || 0) + (lean - (this.lean || 0)) * E; this.duck = (this.duck || 0) + (duck - (this.duck || 0)) * E;
+    if (me.dodge) { const q = Math.sin(Math.min(1, me.dodge.t / me.dodge.dur) * Math.PI) ** .55; if (me.dodge.dir === 'D') duck = q; else lean = (me.dodge.dir === 'L' ? -1 : 1) * q; } const E = 1 - Math.exp(-dt * 42); this.lean = (this.lean || 0) + (lean - (this.lean || 0)) * E; this.duck = (this.duck || 0) + (duck - (this.duck || 0)) * E;
     x += this.lean * .4; roll -= this.lean * .2; y -= Math.abs(this.lean) * .09 + this.duck * .46; pitch += this.duck * .2;
     const a = me.act; if (a && a.t > 0) { const e = a.t < a.at ? a.t / a.at : Math.max(0, 1 - (a.t - a.at) / a.rec), s = a.hand ? 1 : -1; z -= e * .13; roll += s * e * (a.type === 'H' ? .05 : .025); if (a.body) { y -= e * .2; pitch -= e * .05; } }
     if (me.stun > 0) { roll += Math.sin(t * 3.1) * .09; pitch += Math.sin(t * 2.3) * .05; x += Math.sin(t * 2) * .06; }
@@ -127,13 +130,21 @@ const View = {
     B.t.value = this.rt.texture; B.k.value = 1; B.d.value.set(1.6 / this.b1.width, 0); r.setRenderTarget(this.b1); r.render(this.qs, this.qc); B.t.value = this.b1.texture; B.k.value = 0; B.d.value.set(0, 1.6 / this.b1.height); r.setRenderTarget(this.b2); r.render(this.qs, this.qc);
     Q.material = this.mF; u.t.value = this.rt.texture; u.b.value = this.b2.texture; for (const k of ['hurt', 'ab', 'gray', 'dark', 'blur', 'white', 'focus']) u[k].value = f[k]; if (this.reduce) { u.ab.value *= .3; u.white.value *= .2; u.blur.value *= .3; } u.time.value = this.t; u.th.value = Lights.cfg.grade; u.bt.value = Lights.beat; r.setRenderTarget(null); r.render(this.qs, this.qc);
   },
-  tune(dt) { // drop detail on slow machines, one step at a time
-    if (dt <= 0 || !Game.live()) return; this.ft = (this.ft || 16) * .98 + Math.min(100, performance.now() - (this.fl || 0)) * .02; this.fl = performance.now(); this.fc = (this.fc || 0) + 1; if (this.fc < 200 || this.ft < 25 || (this.q || 0) > 2) return; this.fc = 0; this.ft = 16; this.q = (this.q || 0) + 1;
-    if (this.q === 1) { this.rt.dispose(); this.rt.samples = 0; } if (this.q === 2) { this.r.shadowMap.enabled = false; this.arena.key.castShadow = false; } if (this.q === 3) { this.low = .72; this.resize(); }
+  /* graphics: auto follows the measured frame time in both directions; high and low are fixed */
+  quality(m) { if (this.gfx === m) return; this.gfx = m; this.q = m === 'low' ? 4 : 0; this.ft = 16; this.fc = 0; this.applyQ(); },
+  applyQ() { const q = this.q, S = q >= 1 ? 0 : 4; if (this.rt.samples !== S) { this.rt.dispose(); this.rt.samples = S; } const sh = q < 2; if (this.r.shadowMap.enabled !== sh) { this.r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); } if (this.arena.key) this.arena.key.castShadow = sh; const low = [1, 1, 1, .8, .64][q]; if (low !== (this.low || 1)) { this.low = low; this.resize(); } },
+  tune(dt) {
+    if (dt <= 0 || !Game.live()) { this.fl = 0; return; } const n = performance.now(); if (this.fl) { const f = Math.min(100, n - this.fl); this.ft = (this.ft || 16) * .97 + f * .03; this.stat = this.stat || []; this.stat.push(f); if (this.stat.length > 600) this.stat.shift(); } this.fl = n; if (this.gfx !== 'auto' || (this.fc = (this.fc || 0) + 1) < 90) return;
+    if (this.ft > 20.5 && this.q < 4) { this.q++; this.fc = 0; this.ft = 16; this.applyQ(); this.good = 0; this.worst = this.q; } else if (this.ft < 17.4 && this.q > 0 && (this.good = (this.good || 0) + 1) > 1500 && this.q === this.worst && !this.tried) { this.tried = 1; this.q--; this.fc = 0; this.applyQ(); this.good = 0; }
   },
   /* fighter head shots for cards */
   shots: {}, shotQ: [],
-  shot(spec, cb) { const key = spec.id + JSON.stringify(spec.look); if (this.shots[key]) return cb(this.shots[key]); this.shotQ.push([key, spec, cb]); },
+  shot(spec, cb) {
+    const key = spec.id + JSON.stringify(spec.look); if (this.shots[key]) return cb(this.shots[key]); const L = this.cast = this.cast || [...ROSTER, ...PRESETS], i = L.findIndex(r => r.id === spec.id && r.look === spec.look);
+    if (i < 0 || this.atlas === 0) { this.shotQ.push([key, spec, cb]); return; } // the regular cast ships as one picture; only people you make are drawn here
+    if (!this.atlas) { this.atlas = new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = no; m.src = 'img/cast.webp'; }); }
+    this.atlas.then(m => { if (!this.shots[key]) { const c = document.createElement('canvas'); c.width = 176; c.height = 208; c.getContext('2d').drawImage(m, i % 6 * 176, (i / 6 | 0) * 208, 176, 208, 0, 0, 176, 208); this.shots[key] = c.toDataURL('image/webp', .9); } cb(this.shots[key]); }).catch(() => { this.atlas = 0; this.shotQ.push([key, spec, cb]); });
+  },
   doShot() {
     const q = this.shotQ.shift(); if (!q) return; const [key, spec, cb] = q; if (this.shots[key]) return cb(this.shots[key]);
     if (!this.sr) { this.sr = new THREE.WebGLRenderTarget(176, 208, { samples: 4 }); this.sc = new THREE.PerspectiveCamera(24, 176 / 208, .1, 20); this.ss = new THREE.Scene(); const k = new THREE.DirectionalLight('#fff2dc', 3.4); k.position.set(1.4, 2.6, 2.4); this.ss.add(k, new THREE.HemisphereLight('#c9a58c', '#40201a', 1.5)); }

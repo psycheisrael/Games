@@ -1,15 +1,17 @@
 /* Career save: localStorage straight away, plus a private per-person copy in the page's database so it follows you between devices. */
 const Save = {
   key: 'sunday-punch-v1', s: null, db: null, ref: null, busy: false, again: false,
-  fresh: () => ({ v: 1, at: 0, set: { look: 'retro', lights: 'neon', sfx: .9, music: .5, tells: true, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches }, me: null, best: 0, taught: false, fights: 0, cup: null, lg: null, won: {}, paid: {}, chal: {}, bests: {}, arc: {}, ach: {}, daily: { d: 0, streak: 0 }, wins: 0, kos: 0 }),
-  load() { const f = this.fresh(); try { const j = JSON.parse(localStorage.getItem(this.key)); if (j && j.v === 1) this.s = { ...f, ...j, set: { ...f.set, ...j.set } }; } catch { } this.s = this.s || f; return this.s; },
+  fresh: () => ({ v: 1, at: 0, set: { look: 'retro', lights: 'neon', sfx: .9, music: .5, tells: 'full', safe: false, gfx: 'auto', buzz: true, crowd: .8, subs: true, replay: true, assist: false, tsize: 1, tswap: false, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches }, me: null, best: 0, taught: false, fights: 0, cup: null, lg: null, won: {}, paid: {}, chal: {}, bests: {}, arc: {}, ach: {}, daily: { d: 0, streak: 0 }, wins: 0, kos: 0 }),
+  load() { const f = this.fresh(); try { const j = JSON.parse(localStorage.getItem(this.key)); if (j && j.v === 1) this.s = { ...f, ...j, set: { ...f.set, ...j.set } }; } catch { } this.s = this.migrate(this.s || f); return this.s; },
+  /* bring older saves forward, one numbered step at a time; never delete what isn't understood */
+  migrate(s) { const n = s.mig || 0; if (n < 1) { if (typeof s.set.tells === 'boolean') s.set.tells = s.set.tells ? 'full' : 'off'; s.career = s.career || {}; } if (n < 2) { s.mast = s.mast || {}; s.fav = s.fav || []; s.keys = s.keys || {}; s.pads = s.pads || {}; s.lgT = s.lgT || {}; s.hist = s.hist || []; } s.mig = 2; return s; },
   put() { this.s.at = Date.now(); try { localStorage.setItem(this.key, JSON.stringify(this.s)); } catch { } this.push(); },
   async push() { if (!this.ref) return; if (this.busy) { this.again = true; return; } this.busy = true; try { await this.ref.set({ v: 1, at: this.s.at, json: JSON.stringify(this.s) }); this.state = 'cloud'; } catch { this.state = 'local'; } this.busy = false; if (this.again) { this.again = false; this.push(); } },
   async connect(onNewer) {
     try {
       const c = window.claude; if (!c || !c.use) return; const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return;
       const ref = db.collection('data/users/' + id).doc('career'), snap = await ref.get(); if (snap.metadata && snap.metadata.fromCache) return; this.ref = ref;
-      const d = snap.exists ? snap.data() : null; if (d && d.at > this.s.at) { const j = JSON.parse(d.json); if (j && j.v === 1) { const f = this.fresh(); onNewer({ ...f, ...j, set: { ...f.set, ...j.set } }); } } else if (this.s.at) this.push();
+      const d = snap.exists ? snap.data() : null; if (d && d.at > this.s.at) { const j = JSON.parse(d.json); if (j && j.v === 1) { const f = this.fresh(); onNewer(this.migrate({ ...f, ...j, set: { ...f.set, ...j.set } })); } } else if (this.s.at) this.push();
     } catch { this.ref = null; }
   }
 };

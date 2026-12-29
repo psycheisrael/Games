@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sunday Punch</title>
-<meta name="description" content="A first-person boxing game with a retro pixel look and four lighting modes: neon, acid, blackout and classic. Build a boxer, pick one of ten styles, climb six tiers and spend purses on gear, glove finishes, a home, cars and staff. Also quick match with every fighter, tournaments, leagues, gauntlet, endless, boss rush, challenges, a daily fight, trophies, and an arcade of mini-games: rhythm bag, night runner, punch machine and reaction pads. Keyboard, gamepad or touch.">
+<meta name="description" content="Sunday Punch: a first-person neon arcade boxing game in 3D. 34 fighters with their own temperaments, signatures and habits, ten styles, slips, parries, counters and named combos. Career from amateur to legend with contracts, rivals who remember you, training camps, gear set-ups and a home to fill. Quick match, tournaments, leagues with promotion, gauntlets, sparring, a daily fight, challenge codes, mini-games, knockout replays, mastery and titles. Keyboard, gamepad and touch, all remappable.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Tilt+Neon&family=Barlow+Condensed:ital,wght@0,500;0,700;1,500&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -39,6 +39,7 @@
 <div id="ui"><div class="scr left"><header><h1>Sunday<br>Punch</h1></header><p class="lead" id="load">Lacing up&hellip;</p></div></div>
 
 <script src="js/data.js"></script>
+<script src="js/people.js"></script>
 <script src="js/sculpt.js"></script>
 <script src="js/boxer.js"></script>
 <script src="js/arena.js"></script>
@@ -52,6 +53,8 @@
 <script src="js/ui.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/life.js"></script>
+<script src="js/replay.js"></script>
+<script src="js/plus.js"></script>
 <script type="module">
 const say = t => { const e = document.getElementById('load'); if (e) e.textContent = t; };
 let T = null;
@@ -64,7 +67,7 @@ else {
   try { await Promise.race([Promise.all([document.fonts.load('20px "Bowlby One"'), document.fonts.load('20px "Tilt Neon"')]), new Promise(r => setTimeout(r, 1800))]); } catch {}
   try {
     Save.load(); UI.init(); Mini.init(); if (Save.s.me) { UI.q.me = 'me'; }
-    Game.boot(); UI.show('menu'); setInterval(() => { if (View.shotQ.length && !Game.live()) View.doShot(); }, 60);
+    Game.boot(); UI.show('menu'); { const q = Code.read(decodeURIComponent(location.hash || '')); if (q) { history.replaceState(null, '', location.pathname); UI.playCode(q); } } setInterval(() => { if (View.shotQ.length && !Game.live()) View.doShot(); }, 60);
     Save.connect(s => { const idle = UI.cur === 'menu'; if (!idle) return; Save.s = s; try { localStorage.setItem(Save.key, JSON.stringify(s)); } catch {} Game.settings(); if (s.me) { UI.q.me = 'me'; } UI.show('menu'); });
   } catch (e) { console.error(e); say('This game needs WebGL, and this browser would not start it.'); }
 }

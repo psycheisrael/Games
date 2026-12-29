@@ -26,7 +26,10 @@ function primBox(p, m) {
   return [0, 1, 2].map(i => [p.c[i] - (rot ? M : e[i]) - m, p.c[i] + (rot ? M : e[i]) + m]);
 }
 
-function sculpt(prims, cell, grow = 0) {
+/* The same shape is only ever carved once: results are kept, oldest dropped first. */
+const carved = new Map();
+function sculpt(prims, cell, grow = 0) { const key = cell + '|' + grow + '|' + JSON.stringify(prims); let s = carved.get(key); if (s) { carved.delete(key); carved.set(key, s); return s; } s = carve(prims, cell, grow); carved.set(key, s); if (carved.size > 90) carved.delete(carved.keys().next().value); return s; }
+function carve(prims, cell, grow) {
   const lo = [9, 9, 9], hi = [-9, -9, -9];
   for (const p of prims) if (!p.sub) primBox(p, .01 + grow + 4 * cell).forEach((r, i) => { lo[i] = Math.min(lo[i], r[0]); hi[i] = Math.max(hi[i], r[1]); });
   const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 1), [nx, ny, nz] = n, sx = 1, sy = nx, sz = nx * ny;
@@ -87,6 +90,7 @@ function toGeometry(s, tint) { // tint(x,y,z,ao,nz) -> [r,g,b] multiplier; defau
 }
 /* Bone weights: whichever bones' shapes a vertex sits closest to share it. */
 function addWeights(g, s, prims, soft = .022) {
+  if (s.w && s.w[2] === soft) { g.setAttribute('skinIndex', new THREE.BufferAttribute(s.w[0], 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(s.w[1], 4)); return g; }
   const SI = new Uint16Array(s.n * 4), SW = new Float32Array(s.n * 4), D = new Map();
   for (let i = 0; i < s.n; i++) {
     D.clear(); const x = s.pos[i * 3], y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2]; let m = 9;
@@ -94,5 +98,5 @@ function addWeights(g, s, prims, soft = .022) {
     const w = [...D].map(([b, d]) => [b, Math.exp(-(d - m) / soft)]).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((a, b) => a + b[1], 0);
     w.forEach((e, j) => { SI[i * 4 + j] = e[0]; SW[i * 4 + j] = e[1] / t; });
   }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); return g;
+  s.w = [SI, SW, soft]; g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); return g;
 }

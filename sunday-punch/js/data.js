@@ -210,9 +210,9 @@ const TEAM = {
   promoter: { n: 'Promoter', d: 'Bigger purses and more experience', cost: [1000, 12000, 90000] }
 };
 const DIFFS = {
-  easy: { n: 'Exhibition', tell: 1.35, dmg: .65, out: 1.15, ai: .75 },
-  normal: { n: 'Prizefight', tell: 1, dmg: 1, out: 1, ai: 1 },
-  hard: { n: 'Bad blood', tell: .82, dmg: 1.25, out: .92, ai: 1.25 }
+  easy: { n: 'Exhibition', d: 'Slower tells and softer punches while you learn.', tell: 1.35, dmg: .65, out: 1.15, ai: .75 },
+  normal: { n: 'Prizefight', d: 'They fight to their ability.', tell: 1, dmg: 1, out: 1, ai: 1 },
+  hard: { n: 'Bad blood', d: 'Same punches, sharper mind: quicker reads, busier hands, better plans.', tell: .86, dmg: 1, out: 1, ai: 1.4 }
 };
 const PRESETS = Object.keys(STYLES).map((s, i) => ({
   id: 'p' + i, name: ['Nat Emerson', 'Buck Tolliver', 'Paz Moreno', 'Silas Quist', 'Coco Baptiste', 'June Calloway', 'Teo Marchetti', 'Abel Knox', 'Mila Sorenko', 'Rusty Doyle'][i], nick: ['Tall Order', 'Two Tons', 'Bad Weather', 'Small Print', 'Showtime', 'Straight Answer', 'Both Barrels', 'Deadbolt', 'Second Hand', 'Kicking Out Time'][i], from: 'House fighter', style: s, stance: 'o', house: 1, stats: Object.fromEntries(STAT_KEYS.map(k => [k, 40 + STYLES[s].mods[k]])),
