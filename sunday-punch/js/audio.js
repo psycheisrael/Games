@@ -4,15 +4,15 @@ const Snd = {
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(c.destination);
+    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(c.destination); this.out = comp;
     this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(comp); this.musF = c.createBiquadFilter(); this.musF.type = 'lowpass'; this.musF.frequency.value = 18000; this.mus.connect(this.musF); this.musF.connect(comp);
     const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // arena echo
     const ir = c.createBuffer(2, c.sampleRate * 1.6, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 3.2; }
-    this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .32; this.rev.connect(rg); rg.connect(this.sfx);
+    this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = this.echo = c.createGain(); rg.gain.value = .32; this.rev.connect(rg); rg.connect(this.sfx);
     // crowd bed: two noise bands that swell
-    this.cr = [420, 1100].map((f, i) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = n; s.loop = true; s.playbackRate.value = .7 + i * .2; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = .8; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.sfx); s.start(0, i); return g; });
-    this.setVol(); this.tick();
+    this.bands = []; this.cr = [420, 1100].map((f, i) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = n; s.loop = true; s.playbackRate.value = .7 + i * .2; this.bands.push(b); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = .8; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.sfx); s.start(0, i); return g; });
+    if (this.house) this.room(HOUSE.indexOf(this.house)); this.setVol(); this.tick();
   },
   setVol() { if (this.ctx) { this.sfx.gain.value = this.vol.sfx; this.mus.gain.value = this.vol.music * .55; } },
   crowd(level) { if (!this.ctx) return; level *= Math.sqrt((this.vol.crowd ?? .8) / .8); const t = this.ctx.currentTime; this.cr[0].gain.setTargetAtTime(level * .13, t, .5); this.cr[1].gain.setTargetAtTime(level * level * .09, t, .35); },
@@ -25,11 +25,11 @@ const Snd = {
   parry() { this.nz('bandpass', 2600, 900, 2, .07, .6); this.osc('triangle', 660, 990, .16, .16, { rev: 1 }); },
   whoosh(p = .5) { this.nz('bandpass', 700 + p * 300, 2100, 1.4, .13, .12 + p * .12, { a: .04 }); },
   slip() { this.nz('bandpass', 2400, 600, 2, .2, .2, { a: .03 }); this.osc('sine', 520, 1180, .18, .1, { rev: 1 }); },
-  bell(n = 1) { for (let i = 0; i < n; i++) for (const [f, g, d] of [[830, .34, 1.7], [1264, .2, 1.3], [2093, .16, .9], [3370, .09, .5], [415, .12, 1.9]]) this.osc('sine', f, f * .997, d, g, { at: i * .26, rev: 1 }); },
+  bell(n = 1) { for (let i = 0; i < n; i++) for (const [f, g, d] of [[830, .34, 1.7], [1264, .2, 1.3], [2093, .16, .9], [3370, .09, .5], [415, .12, 1.9]]) this.osc('sine', f * (this.house ? this.house.bell : 1), f * .997 * (this.house ? this.house.bell : 1), d, g, { at: i * .26, rev: 1 }); },
   count(n) { this.osc('square', 196 + n * 9, 180 + n * 9, .13, .12, { rev: 1 }); this.nz('bandpass', 900, 500, 3, .12, .4, { rev: 1 }); },
   clap() { for (let i = 0; i < 3; i++) this.nz('bandpass', 1500, 1200, 1.5, .03, .4, { at: i * .012 }); },
   ooh(g = 1) { this.nz('bandpass', 380, 640, 2.2, .9, .38 * g, { a: .12, rev: 1 }); this.nz('bandpass', 900, 700, 3, .7, .15 * g, { a: .1 }); },
-  cheer(g = 1) { g *= (this.vol.crowd ?? .8) / .8; this.nz('bandpass', 700, 1500, .7, 2.4, .34 * g, { a: .25, rev: 1 }); this.nz('highpass', 2600, 3400, .5, 1.8, .07 * g, { a: .3 }); for (let i = 0; i < 4; i++) this.osc('sine', 1500 + Math.random() * 500, 2300 + Math.random() * 400, .35, .02 * g, { at: .15 + Math.random(), a: .05, rev: 1 }); },
+  cheer(g = 1) { g *= (this.vol.crowd ?? .8) / .8 * (this.house ? this.house.cheer : 1); this.nz('bandpass', 700, 1500, .7, 2.4, .34 * g, { a: .25, rev: 1 }); this.nz('highpass', 2600, 3400, .5, 1.8, .07 * g, { a: .3 }); for (let i = 0; i < 4; i++) this.osc('sine', 1500 + Math.random() * 500, 2300 + Math.random() * 400, .35, .02 * g, { at: .15 + Math.random(), a: .05, rev: 1 }); },
   heart() { this.osc('sine', 62, 38, .16, .7); this.osc('sine', 56, 34, .18, .5, { at: .2 }); },
   ui(k) { const f = { move: [520, 560, .05, .05], ok: [440, 880, .11, .1], back: [440, 260, .1, .08], buy: [660, 1320, .2, .1], no: [190, 140, .16, .12] }[k]; if (f) this.osc('square', ...f); if (k === 'buy') this.osc('square', 990, 1980, .22, .07, { at: .08 }); },
   ready() { [392, 523, 659, 784].forEach((f, i) => this.osc('sawtooth', f, f, .16, .07, { at: i * .05, rev: 1 })); },

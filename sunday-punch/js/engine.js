@@ -163,7 +163,7 @@ class Fight {
   move(dt) {
     const [a, b] = this.f;
     for (const c of this.f) {
-      const d = c.foe; let dx = d.x - c.x, dz = d.z - c.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; let f = c.mz, s = c.mx; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; } if (c.duckSurge > 0 && c.dodge) f = Math.max(f, 1.6); if (c.special && L > 1.25) f = 1.5; if (c.flinch > 0) { f = -.7; s = 0; } const v = c.speed() * dt * (f < 0 ? .85 : 1); // right of facing = (-dz, dx)
+      const d = c.foe; let dx = d.x - c.x, dz = d.z - c.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; let f = c.mz, s = c.mx; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; } if (c.duckSurge > 0 && c.dodge) f = Math.max(f, 1.6); if (c.special && L > 1.25) f = 1.5; if (c.dodge) c.hop = 0; if (c.hop > 0 && !c.act) { c.hop -= dt; if (c.hopS) { f = -.25; s = c.hopS * 2.5; } else { f = -2.6; s *= .5; } } if (c.flinch > 0) { f = -.7; s = 0; } const v = c.speed() * dt * (f < 0 ? .85 : 1); // right of facing = (-dz, dx)
       c.x += (dx * f - dz * s) * v; c.z += (dz * f + dx * s) * v;
     }
     const min = 1.08, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || .01; if (L < min) { const p = (min - L) / 2; a.x -= dx / L * p; a.z -= dz / L * p; b.x += dx / L * p; b.z += dz / L * p; }
@@ -233,7 +233,15 @@ class Brain {
     // footwork: where this style wants to stand right now
     const spent = c.st < c.stFull * (.12 + m.wind * .22); let want = c.style.dist + (spent ? .35 : 0); if (st === 'pendulum') want += Math.sin(this.t * 2.6) * .26; if (this.away > 0) { this.away -= dt; want += .5; } if (st === 'puncher') want -= (this.gear - 1) * .4; if (this.lose === 'shell') want += .25; if (st === 'outboxer' && c.ropes) { this.trap = (this.trap || 0) + dt; } else this.trap = 0;
     this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 1 + R() * 2.4; this.strafe = R() < .25 ? 0 : R() < .5 ? -1 : 1; } if (c.ropes && this.strafe === 0) this.strafe = 1;
-    const go = this.plan.length || this.wait < .3, target = go ? Math.min(want, this.near || 1.4) : this.inside && !spent ? Math.min(want, 1.2) : want; c.mz = D > target + .12 ? 1 : D < target - (this.shy ? .06 : .16) ? (this.shy ? -1.25 : -.8) : 0; c.mx = this.strafe * ({ outboxer: .85, slugger: .25, showman: .6, pendulum: .6, crab: .25, brawler: .3, swarmer: .55 }[st] || .5);
+    this.hopT = (this.hopT || 0) - dt;
+    // ring craft for the ones who box from outside: turn off the ropes, step back in open canvas. Both cost wind and have a cooldown, so cutting the ring off works
+    if (this.shy) {
+      const dx = c.foe.x - c.x, dz = c.foe.z - c.z, edge = Math.max(Math.abs(c.x), Math.abs(c.z)) > RINGL - .5; if (edge) { const q = dz * c.x - dx * c.z; if (Math.abs(q) > .25) this.strafe = Math.sign(q); else if (!this.strafe) this.strafe = 1; }
+      if (!c.act && !c.dodge && c.stun <= 0 && this.hopT <= 0 && c.st > c.stFull * .15 && (edge ? D < 2 : st !== 'counter' && D < c.style.dist - .2)) { c.hop = edge ? .34 : .2; c.hopS = edge ? this.strafe : 0; this.hopT = lerp(2.1, 1.1, this.k) * (edge ? 1.25 : 1); c.st -= edge ? 4 : 2.5; }
+    }
+    const go = this.plan.length || this.wait < .3, target = go ? Math.min(want, this.shy && st !== 'counter' ? Math.max(this.near || 0, 1.62) : this.near || 1.4) : this.inside && !spent ? Math.min(want, 1.2) : want; c.mz = D > target + .12 ? 1 : D < target - (this.shy ? .06 : .16) ? (this.shy ? -1.25 : -.8) : 0; c.mx = this.strafe * ({ outboxer: .85, slugger: .25, showman: .6, pendulum: .6, crab: .25, brawler: .3, swarmer: .55 }[st] || .5);
+    if (this.shy && c.dodge) c.mz = D > 1.45 ? .6 : 0; // slip in place, close enough to answer
+    if (this.shy && c.ropes) { c.mz = Math.max(0, c.mz); c.mx = this.strafe; }
     if (c.act || c.flinch > 0 || c.dodge || c.special) return;
     if (this.bait > 0) { this.bait -= dt; c.guard = 'open'; if (this.bait <= 0) this.wait = Math.min(this.wait, .35); return; }
     if (this.passive) { this.plan = []; this.counterAt = 0; return; }

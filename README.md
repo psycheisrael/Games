@@ -4,7 +4,7 @@ Small browser games. No install or build step: open a game’s `index.html` in a
 
 | Game | Folder | What it is |
 |---|---|---|
-| Sunday Punch | `sunday-punch/` | First-person boxing with four lighting modes and 34 fighters who each box their own way. A career with rivals, contracts, gear and a home, plus tournaments, leagues, sparring, challenge codes and four mini-games. |
+| Sunday Punch | `sunday-punch/` | First-person boxing with four lighting modes and 34 fighters who each box their own way. A career with rivals, contracts, gear and a home, plus tournaments, leagues, sparring, challenge codes, four mini-games, and knockouts you can save as video clips. |
 | Turbo Horizon ’87 | `turbo-horizon/` | Retro racing. Build your car, pick one of three tracks and race four rivals over three laps. |
 | Neon Court | `neon-court/` | Neon paddle tennis. A four-match tournament with rackets to unlock. |
 | Tower Drop | `tower-drop/` | Tap to drop each block and stack the tallest tower you can. |

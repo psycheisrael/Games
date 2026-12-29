@@ -24,11 +24,11 @@ const View = {
     this.fx = { hurt: 0, ab: 0, gray: 0, dark: 1, darkT: 0, blur: 0, white: 0, focus: 0 }; this.shake = 0; this.kick = { p: 0, y: 0, r: 0, z: 0, vp: 0, vy: 0, vr: 0, vz: 0 }; this.t = 0; this.initFx(); Lights.init(this); this.tmp = [0, 1, 2, 3, 4, 5].map(() => V()); this.camPos = V(0, 1.6, 2); this.actors = []; this.cine = null; this.resize(); addEventListener('resize', () => this.resize());
   },
   resize() {
-    const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2); if (!w || !h) return; this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.cam.aspect = w / h; this.cam.fov = this.fov(); this.cam.updateProjectionMatrix();
+    const C = this.clip, w = C ? C[0] : innerWidth, h = C ? C[1] : innerHeight, d = C ? 1 : Math.min(devicePixelRatio || 1, 2); if (!w || !h) return; this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.cam.aspect = w / h; this.cam.fov = this.fov(); this.cam.updateProjectionMatrix();
     const target = this.look === 'crisp' ? Math.min(900, h * d) : this.look === 'crt' ? 300 : 380, sc = target / Math.min(h, this.look === 'crisp' ? 1e9 : Math.max(h, w * .62)) , W = Math.round(w * sc * (this.low || 1)), H = Math.round(h * sc * (this.low || 1)); this.rt.texture.magFilter = this.look === 'crisp' ? THREE.LinearFilter : THREE.NearestFilter; this.rt.texture.needsUpdate = true;
     this.rt.setSize(W, H); this.b1.setSize(W >> 1, H >> 1); this.b2.setSize(W >> 1, H >> 1); this.mF.uniforms.res.value.set(W, H); this.mF.uniforms.mode.value = { crisp: 0, retro: 1, crt: 2 }[this.look];
   },
-  fov() { const a = innerWidth / innerHeight; return a < .8 ? 72 : a < 1.2 ? 62 : 53; },
+  fov() { const a = this.clip ? this.clip[0] / this.clip[1] : innerWidth / innerHeight; return a < .8 ? 72 : a < 1.2 ? 62 : 53; },
 
   /* ---- particles ---- */
   initFx() {
@@ -128,7 +128,7 @@ const View = {
     this.arena.update(dt); Lights.step(dt); this.stepFx(dt); this.cam.updateMatrixWorld(); this.fill.position.copy(this.cam.position); this.fill.position.y += .4;
     if (this.arms && this.cine) for (const a of this.arms) a.visible = false; this.tune(dt); r.setRenderTarget(this.rt); r.render(this.scene, this.cam); const Q = this.quad, B = this.mB.uniforms; Q.material = this.mB;
     B.t.value = this.rt.texture; B.k.value = 1; B.d.value.set(1.6 / this.b1.width, 0); r.setRenderTarget(this.b1); r.render(this.qs, this.qc); B.t.value = this.b1.texture; B.k.value = 0; B.d.value.set(0, 1.6 / this.b1.height); r.setRenderTarget(this.b2); r.render(this.qs, this.qc);
-    Q.material = this.mF; u.t.value = this.rt.texture; u.b.value = this.b2.texture; for (const k of ['hurt', 'ab', 'gray', 'dark', 'blur', 'white', 'focus']) u[k].value = f[k]; if (this.reduce) { u.ab.value *= .3; u.white.value *= .2; u.blur.value *= .3; } u.time.value = this.t; u.th.value = Lights.cfg.grade; u.bt.value = Lights.beat; r.setRenderTarget(null); r.render(this.qs, this.qc);
+    Q.material = this.mF; u.t.value = this.rt.texture; u.b.value = this.b2.texture; for (const k of ['hurt', 'ab', 'gray', 'dark', 'blur', 'white', 'focus']) u[k].value = f[k]; if (this.reduce) { u.ab.value *= .3; u.white.value *= .2; u.blur.value *= .3; } u.time.value = this.t; u.th.value = Lights.cfg.grade; u.bt.value = Lights.beat; r.setRenderTarget(null); r.render(this.qs, this.qc); Clip.frame(dt);
   },
   /* graphics: auto follows the measured frame time in both directions; high and low are fixed */
   quality(m) { if (this.gfx === m) return; this.gfx = m; this.q = m === 'low' ? 4 : 0; this.ft = 16; this.fc = 0; this.applyQ(); },

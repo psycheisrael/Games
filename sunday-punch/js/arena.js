@@ -12,7 +12,7 @@ function matTexture(v) {
     for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.04)'; c.fillRect(rnd() * S, rnd() * S, rnd() * 40, 1 + rnd() * 2); }
     c.strokeStyle = v.mat2; c.lineWidth = 26; c.strokeRect(70, 70, S - 140, S - 140); c.lineWidth = 6; c.strokeRect(102, 102, S - 204, S - 204);
     c.save(); c.translate(S / 2, S / 2); c.fillStyle = v.mat2; c.beginPath(); c.arc(0, 0, 232, 0, 7); c.fill(); c.strokeStyle = v.mat; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, 210, 0, 7); c.stroke();
-    c.fillStyle = v.mat; c.font = '900 104px "Bowlby One",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SUNDAY', 0, -48, 380); c.fillText('PUNCH', 0, 58, 340); c.restore();
+    c.fillStyle = v.mat; c.font = '900 104px "Bowlby One",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (v.brand) { c.save(); c.scale(6.6, 6.6); c.translate(-24, -24); c.strokeStyle = v.mat; c.lineWidth = 2.6; c.lineJoin = c.lineCap = 'round'; c.stroke(new Path2D(v.brand.v)); c.restore(); } else { c.fillText('SUNDAY', 0, -48, 380); c.fillText('PUNCH', 0, 58, 340); } c.restore();
     c.fillStyle = v.mat2; c.font = '900 58px "Bowlby One",Impact,sans-serif'; c.textAlign = 'center';
     for (let i = 0; i < 4; i++) { c.save(); c.translate(S / 2, S / 2); c.rotate(i * Math.PI / 2); c.fillText(['OKAY COLA', 'BRASS BELL RADIO', 'OKAY COLA', 'HALF-PAST GYM CO.'][i], 0, 336, 560); c.restore(); }
     for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(90,40,25,${.03 + rnd() * .06})`; c.beginPath(); c.ellipse(rnd() * S, rnd() * S, 6 + rnd() * 26, 4 + rnd() * 18, rnd() * 3, 0, 7); c.fill(); }
@@ -34,14 +34,14 @@ function crowdTexture() { // 8 people x 2 poses, 24x32 pixel art; red = shirt ma
 class Arena {
   constructor(scene) { this.scene = scene; this.g = new THREE.Group(); scene.add(this.g); this.t = 0; this.excite = .2; this.crowdTex = crowdTexture(); this.crowdTex.minFilter = THREE.NearestFilter; this.crowdTex.generateMipmaps = false; this.crowdTex.colorSpace = THREE.NoColorSpace; }
   build(i) {
-    if (this.i === i && this.lk === Lights.id) return; this.i = i; this.lk = Lights.id; const v = this.v = Lights.venue(VENUES[i], i), g = this.g;
+    const bk = this.brand ? this.brand.n : ''; if (this.i === i && this.lk === Lights.id && this.bk === bk) return; this.bk = bk; this.i = i; this.lk = Lights.id; const v = this.v = Object.assign({}, Lights.venue(VENUES[i], i), this.brand && Lights.id !== 'blackout' ? { mat2: this.brand.c[0], brand: this.brand } : { brand: this.brand }), g = this.g;
     while (g.children.length) { const c = g.children[0]; c.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); } if (o.shadow) o.shadow.dispose?.(); }); g.remove(c); }
     const S = (c, r = .8, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...x }), add = (geo, m, x = 0, y = 0, z = 0, o = g) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); o.add(q); return q; };
     const col = h => new THREE.Color(h); this.scene.background = col(v.haze); this.scene.fog = new THREE.FogExp2(v.haze, v.wall === 'brick' ? .035 : .042);
     RIM.uRimA.value = col(v.rimA).multiplyScalar(.75); RIM.uRimB.value = col(v.rimB).multiplyScalar(.75);
     // ring
     const R = RING + .55, floor = add(new THREE.BoxGeometry(R * 2, .12, R * 2), [S(v.apron), S(v.apron), S('#fff', .9, { map: matTexture(v) }), S(v.apron), S(v.apron), S(v.apron)], 0, -.06, 0); floor.receiveShadow = true;
-    const banner = paint(1024, 160, (c, W, H) => { c.fillStyle = v.apron; c.fillRect(0, 0, W, H); c.fillStyle = v.mat2 === v.apron ? v.mat : v.mat2; c.fillRect(0, 0, W, 10); c.fillStyle = '#f3ead2'; c.font = '900 84px "Bowlby One",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(v.name.toUpperCase(), W / 2, H / 2 + 6, W - 80); });
+    const banner = paint(1024, 160, (c, W, H) => { c.fillStyle = v.apron; c.fillRect(0, 0, W, H); c.fillStyle = v.mat2 === v.apron ? v.mat : v.mat2; c.fillRect(0, 0, W, 10); c.fillStyle = '#f3ead2'; c.font = '900 84px "Bowlby One",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((v.brand ? v.brand.n : v.name).toUpperCase(), W / 2, H / 2 + 6, W - 80); });
     for (let k = 0; k < 4; k++) { const m = add(new THREE.PlaneGeometry(R * 2, 1), S('#fff', .7, { map: banner, emissive: '#fff', emissiveMap: banner, emissiveIntensity: .25 })); m.rotation.y = k * Math.PI / 2; m.position.set(Math.sin(k * Math.PI / 2) * R, -.62, Math.cos(k * Math.PI / 2) * R); }
     const post = new THREE.CylinderGeometry(.055, .055, 1.65, 10), P = RING + .22; this.ropes = [];
     [[1, 1, 0], [-1, 1, 1], [-1, -1, 0], [1, -1, 1]].forEach(([x, z, n]) => {
