@@ -25,6 +25,7 @@ button.b.act{background:var(--btn);color:var(--btnt)}
 </style>
 </head>
 <body>
+<script src="mind-games.js"></script>
 <h1>Lamplight</h1>
 <p class="s">Tap a lamp to flip it and its neighbors. Put out every light.</p>
 <div id="bar">
@@ -38,6 +39,7 @@ button.b.act{background:var(--btn);color:var(--btnt)}
 <button class="b" id="hint">Hint</button>
 <button class="b" id="again">New puzzle</button>
 </div>
+<span data-mg style="margin-top:14px"></span>
 <script>
 const N=5,board=document.getElementById('board'),info=document.getElementById('info');
 let lit,sol,moves,level=8,done,cells=[],best={};

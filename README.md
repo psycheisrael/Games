@@ -1,6 +1,6 @@
-# Games
+# Mind Games
 
-Small browser games. No install or build step: open a game’s `index.html` in any modern browser. Most are a single HTML file. Sunday Punch also has `js/`, `css/` and `img/` folders beside it, and needs an internet connection to load its 3D library. They work on desktop and phone.
+Small browser games. No install or build step: open a game’s `index.html` in any modern browser. Each game’s folder has its HTML file and `mind-games.js`, which shows the Mind Games logo. Sunday Punch also has `js/`, `css/` and `img/` folders, and needs an internet connection to load its 3D library. They work on desktop and phone.
 
 | Game | Folder | What it is |
 |---|---|---|

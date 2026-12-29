@@ -94,11 +94,11 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 Object.assign(UI, {
   menu() {
     const m = Career.me, s = Save.s, live = s.cup && !s.cup.done && !s.cup.out, dn = s.daily.d === today();
-    return `<div class="scr left home0"><header><h1>Sunday<br>Punch</h1></header><nav class="menu2">
+    return `<div class="scr left home0"><header><h1>Sunday<br>Punch</h1>${window.mindGamesBadge || ''}</header><nav class="menu2">
       ${m ? `<button class="main career" data-do="show:hub">${shot(m)}<span><b>Career</b><small>${esc(m.name)}, ${rec(m.rec)}</small><small>${TIERS[m.tier].name}, level ${m.lvl}. ${cash(m.money)}</small></span></button>` : `<button class="main career" data-do="create">${icon('glove')}<span><b>Start a career</b><small>Build a boxer. Win fights, spend the money, meet Sunday.</small></span></button>`}
       ${tile('bolt', 'Quick match', 'Anyone, anywhere', 'show:quick')}${tile('joy', 'Arcade', 'Four mini-games', 'show:arcade')}${tile('cup', 'Tournaments', live ? 'Still in one' : 'Five cups', 'show:cups')}${tile('grid', 'More modes', 'League, gauntlet, more', 'show:modes')}${tile('moon', 'Tonight\u2019s fight', dn ? `Won. Streak: ${s.daily.streak}` : 'One a day, odd rules', 'show:daily', dn ? '' : 'ping')}${tile('book', 'Learn to box', s.taught ? 'Refresher with Walt' : 'Start here', 'lesson')}</nav>
       <div class="lamps" role="group" aria-label="Lighting">${Object.entries(LIGHTS).map(([k, l]) => `<button data-do="lights:${k}" class="${s.set.lights === k ? 'on' : ''}"><i style="background:linear-gradient(120deg,${l.c[0]} 50%,${l.c[1]} 50%)"></i>${l.n}</button>`).join('')}</div>
-      <footer>${btn('Trophies', 'show:trophies', 'ghost')}${btn('Controls', 'show:how', 'ghost')}${btn('Settings', 'show:settings', 'ghost')}</footer></div>`;
+      <footer>${btn('Trophies', 'show:trophies', 'ghost')}${btn('Controls', 'show:how', 'ghost')}${btn('Settings', 'show:settings', 'ghost')}${window.mindGamesBadge || ''}</footer></div>`;
   },
   hub() {
     const m = Career.me, o = Career.form(Career.next()), co = Career.callout(), T = TIERS[m.tier], tier = ROSTER.filter(r => r.tier === m.tier), all = Career.done(); this.pool[o.id] = o; const pts = m.pts + m.perkPts, can = Object.keys(GEAR).some(g => (m.gear[g] || 0) < 5 && GEAR_COST[m.gear[g] || 0] <= m.money);
