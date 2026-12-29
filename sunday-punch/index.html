@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-lights="neon">
+<head>
+<meta charset="utf-8">
+<title>Sunday Punch</title>
+<meta name="description" content="A first-person boxing game with a retro pixel look and four lighting modes: neon, acid, blackout and classic. Build a boxer, pick one of ten styles, climb six tiers and spend purses on gear, glove finishes, a home, cars and staff. Also quick match with every fighter, tournaments, leagues, gauntlet, endless, boss rush, challenges, a daily fight, trophies, and an arcade of mini-games: rhythm bag, night runner, punch machine and reaction pads. Keyboard, gamepad or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Tilt+Neon&family=Barlow+Condensed:ital,wght@0,500;0,700;1,500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/lights.css">
+</head>
+<body>
+<canvas id="view" aria-label="Boxing ring, seen from your eyes"></canvas>
+
+<div id="hud" hidden>
+  <div class="who me"><b id="nm"></b><div class="hp" id="hm"><u></u><i></i></div><div class="st" id="sm"><u></u><i></i></div></div>
+  <div class="mid"><strong id="clk">1:00</strong><span id="rd"></span></div>
+  <div class="who foe"><b id="nf"></b><div class="hp" id="hf"><u></u><i></i></div><div class="st" id="sf"><u></u><i></i></div><small id="grd"></small></div>
+  <div id="cue" aria-live="off"></div>
+  <div id="call"></div><div id="cmb"></div>
+  <div id="sig"><b></b><span class="bar"><i></i></span><kbd>L</kbd></div>
+  <div id="say"></div>
+  <div id="legend"><kbd>J</kbd><kbd>K</kbd> straights <kbd>U</kbd><kbd>I</kbd> hooks <kbd>N</kbd><kbd>M</kbd> uppercuts <kbd>Shift</kbd> body <kbd>Space</kbd> block <kbd>Q</kbd><kbd>E</kbd> slip <kbd>C</kbd> duck</div>
+  <div id="mash" hidden><b>Get up!</b><span class="bar"><i></i></span><p class="kb">Hammer <kbd>J</kbd> <kbd>K</kbd> left, right, left, right</p><p class="tc">Tap left and right punches, one after the other</p></div>
+  <button id="pausebtn" aria-label="Pause"><i></i><i></i></button>
+</div>
+<div id="count" hidden><b id="cn"></b></div>
+<div id="shout" aria-live="polite"></div>
+<div id="walk" hidden></div>
+<div id="task" hidden></div>
+
+<div id="mini" hidden><canvas></canvas><button class="ghost">Leave</button></div>
+
+<div id="pad" hidden>
+  <div class="def"><button data-a="block" class="blk">Block</button><button data-a="L">Slip left</button><button data-a="D">Duck</button><button data-a="R">Slip right</button></div>
+  <div class="off"><button data-a="sp" class="sp">Signature</button><button data-a="body">Body</button><button data-a="0H">Left hook</button><button data-a="1H">Right hook</button><button data-a="0S">Jab</button><button data-a="1S">Cross</button><button data-a="0U">Left upper</button><button data-a="1U">Right upper</button></div>
+</div>
+
+<div id="ui"><div class="scr left"><header><h1>Sunday<br>Punch</h1></header><p class="lead" id="load">Lacing up&hellip;</p></div></div>
+
+<script src="js/data.js"></script>
+<script src="js/sculpt.js"></script>
+<script src="js/boxer.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/lights.js"></script>
+<script src="js/view.js"></script>
+<script src="js/save.js"></script>
+<script src="js/game.js"></script>
+<script src="js/mini.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/life.js"></script>
+<script type="module">
+const say = t => { const e = document.getElementById('load'); if (e) e.textContent = t; };
+let T = null;
+for (const u of ['https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js', 'https://unpkg.com/three@0.180.0/build/three.module.min.js']) {
+  try { T = await import(u); break; } catch { say('Still lacing up…'); }
+}
+if (!T) say('The 3D library could not be downloaded. Check your connection and reload.');
+else {
+  window.THREE = T;
+  try { await Promise.race([Promise.all([document.fonts.load('20px "Bowlby One"'), document.fonts.load('20px "Tilt Neon"')]), new Promise(r => setTimeout(r, 1800))]); } catch {}
+  try {
+    Save.load(); UI.init(); Mini.init(); if (Save.s.me) { UI.q.me = 'me'; }
+    Game.boot(); UI.show('menu'); setInterval(() => { if (View.shotQ.length && !Game.live()) View.doShot(); }, 60);
+    Save.connect(s => { const idle = UI.cur === 'menu'; if (!idle) return; Save.s = s; try { localStorage.setItem(Save.key, JSON.stringify(s)); } catch {} Game.settings(); if (s.me) { UI.q.me = 'me'; } UI.show('menu'); });
+  } catch (e) { console.error(e); say('This game needs WebGL, and this browser would not start it.'); }
+}
+</script>
+</body>
+</html>

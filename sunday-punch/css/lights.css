@@ -1,0 +1,41 @@
+/* Neon, Acid and Blackout: the same screens drawn as glass tubes on dark glass. Classic uses style.css alone. */
+[data-lights=neon] { --n1: #ff2e88; --n2: #19e3ff; --n3: #ffd23c; --glass: #0d0722; --veil: #0b0520f0; --soft: #ff2e8855; --soft2: #19e3ff4d }
+[data-lights=acid] { --n1: #b4ff1a; --n2: #b05cff; --n3: #19ffb0; --glass: #0b0816; --veil: #090613f0; --soft: #b4ff1a44; --soft2: #a43bff59 }
+[data-lights=blackout] { --n1: #ff2a2a; --n2: #f4f4f4; --n3: #ffffff; --glass: #080808; --veil: #050505f0; --soft: #ff2a2a55; --soft2: #ffffff2b }
+:root:not([data-lights=classic]) { --paper: #fff; --yel: var(--n3); --red: var(--n1); --teal: var(--n2); --em: var(--n3); --ink: #0c0618; --deep: var(--glass) }
+:root:not([data-lights=classic]) {
+  & body { background: var(--glass) }
+  & h1 { font: 400 clamp(58px, 9.6vw, 112px)/.84 "Tilt Neon", var(--disp); text-transform: none; color: #fff; text-shadow: 0 0 .03em #fff, 0 0 .09em var(--n1), 0 0 .22em var(--n1), 0 0 .5em var(--n1); animation: buzz 7s infinite }
+  & h2 { text-shadow: 0 0 .5em var(--soft) }
+  & button { color: #fff; background: color-mix(in srgb, var(--glass) 86%, transparent); border: 2px solid var(--n2); box-shadow: 0 0 14px var(--soft2), inset 0 0 14px var(--soft2) }
+  & button:hover { background: color-mix(in srgb, var(--n2) 24%, var(--glass)) }
+  & button:active { transform: scale(.98); box-shadow: 0 0 4px var(--soft2) }
+  & button.main, & button.hot.main { color: var(--ink); background: var(--n1); border-color: color-mix(in srgb, var(--n1) 45%, #fff); box-shadow: 0 0 24px var(--soft) }
+  & button.main:hover { background: color-mix(in srgb, var(--n1) 78%, #fff) }
+  & button.on, & .chal.won { color: var(--ink); background: var(--n2); --em: var(--ink) }
+  & button.ping { border-color: var(--n1); box-shadow: 0 0 16px var(--soft), inset 0 0 14px var(--soft) }
+  & button.ghost, & .lamps button { color: #fff; background: #0009; border-color: #ffffff59; box-shadow: none } & .lamps button.on { background: #0009; border-color: #fff }
+  & .tile .ic, & .cab .ic { color: var(--n1); filter: none } & .on .ic, & .main .ic { color: inherit }
+  & kbd { color: #fff; background: var(--glass); border: 1px solid var(--n2); box-shadow: none; line-height: 20px }
+  & input:not([type]), & select { color: #fff; background: var(--glass); border: 2px solid var(--n2) }
+  & .left.panel, & .left.wide { background: linear-gradient(90deg, var(--veil) 82%, transparent) }
+  & .sheet { background: var(--veil) } & .mid:not(#hud *) { background: var(--veil); border: 2px solid var(--n2); box-shadow: 0 0 34px var(--soft2) }
+  & .next { background: color-mix(in srgb, var(--n1) 17%, var(--glass)); border: 2px solid var(--n1); box-shadow: 0 0 26px var(--soft) } & .goals { background: #0006 }
+  & .tiers .done { background: color-mix(in srgb, var(--n1) 55%, var(--glass)) } & .shot { background-color: color-mix(in srgb, var(--n1) 34%, var(--glass)) } & .side.blue .shot, & .faces > div:last-child .shot { background-color: color-mix(in srgb, var(--n2) 34%, var(--glass)) }
+  & .side.red { color: #fff; background: color-mix(in srgb, var(--n1) 22%, var(--glass)); border: 2px solid var(--n1); box-shadow: 0 0 20px var(--soft) } & .side.blue { color: #fff; background: color-mix(in srgb, var(--n2) 20%, var(--glass)); border: 2px solid var(--n2) }
+  & .style .con, & .drill i, & .cup i, & .chal i { color: var(--em) } & .style.on .con, & .won i { color: var(--ink) } & .trophy { color: #ffffff38 } & .trophy.got { color: var(--n3) } & .champ.got .trophy { color: var(--ink) }
+  & .poster { color: #fff; background: var(--veil); box-shadow: 0 0 0 3px var(--n1), 0 0 40px var(--soft) } & .poster .bar { background: #ffffff24 } & .poster td:last-child .bar i { background: var(--n2) } & .faces > b { color: #fff; text-shadow: 0 0 .3em var(--n1) } & .poster .ghost { color: #fff; background: #0008 }
+  & .sw button { border: 0; box-shadow: inset 0 0 0 2px #fff5 } & .sw button.on { box-shadow: 0 0 0 3px var(--glass), 0 0 0 6px #fff }
+  & #ui.create .sw button { opacity: 1 } & input[type=checkbox]:checked { background: var(--n2); border-color: var(--n2) } & input[type=range], & input[type=checkbox] { accent-color: var(--n1) }
+  & .mt .w { background: color-mix(in srgb, var(--n2) 30%, var(--glass)); color: #fff } & .mt .you.w { background: var(--n1); color: var(--ink) } & .scards table { background: var(--glass); color: #fff }
+  & .toast { color: #fff; background: var(--glass); border: 2px solid var(--n3); box-shadow: 0 0 30px var(--soft) } & .toast .ic { color: var(--n3) }
+  /* in the ring */
+  & .hp, & .st { background: #000a; border-color: #000 } & .hp i { background: linear-gradient(#fff, var(--n1) 45%) } & .foe .hp i { background: linear-gradient(#fff, var(--n2) 45%) } & .st i { background: var(--n3) }
+  & #shout b { font-family: "Tilt Neon", var(--disp); color: #fff; text-shadow: 0 0 .04em #fff, 0 0 .1em var(--n1), 0 0 .3em var(--n1), 0 0 .6em var(--n1) } & #shout.sp b, & #shout.bad b { color: #fff } & #shout.sp b { text-shadow: 0 0 .04em #fff, 0 0 .1em var(--n3), 0 0 .3em var(--n3), 0 0 .6em var(--n3) } & #shout.bad b { text-shadow: 0 0 .1em #ff2030, 0 0 .4em #ff2030 }
+  & #count b { font-family: "Tilt Neon", var(--disp); text-shadow: 0 0 .1em var(--n2), 0 0 .3em var(--n2), 0 0 .6em var(--n2) }
+  & #walk { color: #fff; background: color-mix(in srgb, var(--n1) 40%, var(--glass)) } & #task { color: #fff; background: var(--veil); border: 2px solid var(--n2) } & #task em i { background: #fff3 } & #cue.punch { color: var(--ink) } & #cue.block { background: #5fe0ea }
+  & #pausebtn { border: 0; box-shadow: none } & #pad button { color: #fff; background: #0a0618b8; border: 2px solid var(--n2); box-shadow: 0 0 10px var(--soft2) } & #pad .off button { border-color: var(--n1); box-shadow: 0 0 10px var(--soft) } & #pad button.on, & #pad .sp.full { color: var(--ink); background: var(--n3) } & #pad button.lock { background: var(--n1); color: var(--ink) }
+}
+@keyframes buzz { 0%, 91%, 93.500%, 95.500%, 100% { opacity: 1 } 92.200%, 94.500% { opacity: .72 } }
+@media (prefers-reduced-motion: reduce) { h1 { animation: none !important } }
+@media (max-width: 820px) { :root:not([data-lights=classic]) { & .left.panel, & .left.wide { background: var(--veil) } & h1 { font-size: clamp(58px, 18vw, 104px) } } }
